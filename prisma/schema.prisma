@@ -1,0 +1,193 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  phone     String?
+  role      String   @default("CUSTOMER")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  customer        Customer?
+  admin           Admin?
+  deliveryPartner DeliveryPartner?
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  address   String?
+  city      String?
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  carts     Cart[]
+  orders    Order[]
+  addresses Address[]
+  complaints Complaint[]
+  chatMessages ChatMessage[] @relation("CustomerMessages")
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model DeliveryPartner {
+  id            String   @id @default(cuid())
+  userId        String   @unique
+  vehicleType   String?
+  licenseNumber String?
+  isAvailable   Boolean  @default(true)
+  currentLat    Float?
+  currentLng    Float?
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+  orders        Order[]
+  chatMessages  ChatMessage[] @relation("PartnerMessages")
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique
+  slug      String    @unique
+  icon      String?
+  products  Product[]
+  createdAt DateTime  @default(now())
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  unit        String   @default("each")
+  stock       Int      @default(0)
+  imageUrl    String?
+  isAvailable Boolean  @default(true)
+  categoryId  String
+  category    Category @relation(fields: [categoryId], references: [id])
+  cartItems   CartItem[]
+  orderItems  OrderItem[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Cart {
+  id         String     @id @default(cuid())
+  customerId String     @unique
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items      CartItem[]
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  productId String
+  quantity  Int      @default(1)
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@unique([cartId, productId])
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  customerId String
+  fullName   String
+  phone      String
+  addressLine String
+  city       String
+  postalCode String?
+  latitude   Float?
+  longitude  Float?
+  isDefault  Boolean  @default(false)
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orders     Order[]
+  createdAt  DateTime @default(now())
+}
+
+model Order {
+  id                String   @id @default(cuid())
+  orderNumber       String   @unique
+  customerId        String
+  addressId         String
+  deliveryPartnerId String?
+  subtotal          Float
+  deliveryFee       Float
+  total             Float
+  paymentMethod     String
+  paymentStatus     String   @default("PENDING")
+  status            String   @default("PENDING")
+  otp               String?
+  rejectionReason   String?
+  customer          Customer @relation(fields: [customerId], references: [id])
+  address           Address  @relation(fields: [addressId], references: [id])
+  deliveryPartner   DeliveryPartner? @relation(fields: [deliveryPartnerId], references: [id])
+  items             OrderItem[]
+  chatMessages      ChatMessage[]
+  complaints        Complaint[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  price     Float
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id])
+}
+
+model ChatMessage {
+  id                String           @id @default(cuid())
+  orderId           String
+  customerId        String?
+  deliveryPartnerId String?
+  sender            String
+  message           String
+  createdAt         DateTime         @default(now())
+  order             Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customer          Customer?        @relation("CustomerMessages", fields: [customerId], references: [id])
+  deliveryPartner   DeliveryPartner? @relation("PartnerMessages", fields: [deliveryPartnerId], references: [id])
+}
+
+model Complaint {
+  id         String   @id @default(cuid())
+  orderId    String?
+  customerId String
+  issueType  String
+  message    String
+  status     String   @default("OPEN")
+  reply      String?
+  order      Order?   @relation(fields: [orderId], references: [id])
+  customer   Customer @relation(fields: [customerId], references: [id])
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model ShopConfig {
+  id           String   @id @default("default")
+  shopName     String   @default("Smart Grocery Shop")
+  shopAddress  String   @default("Negombo, Sri Lanka")
+  shopLat      Float    @default(7.2086)
+  shopLng      Float    @default(79.8358)
+  baseFee      Float    @default(100)
+  perKmRate    Float    @default(30)
+  minFee       Float    @default(150)
+  freeAboveKm  Float?
+  updatedAt    DateTime @updatedAt @default(now())
+}
