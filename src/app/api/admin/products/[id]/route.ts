@@ -20,6 +20,8 @@ export async function PATCH(req: Request, { params }: { params: Params }) {
       imageUrl: data.imageUrl || null,
       isAvailable: data.isAvailable,
       categoryId: data.categoryId,
+      salePrice: data.salePrice,
+      saleEndsAt: data.saleEndsAt ? new Date(data.saleEndsAt) : null,
     },
   });
   return NextResponse.json(updated);

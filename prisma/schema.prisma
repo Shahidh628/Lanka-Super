@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -33,6 +33,7 @@ model Customer {
   addresses Address[]
   complaints Complaint[]
   chatMessages ChatMessage[] @relation("CustomerMessages")
+  wishlist  Wishlist[]
 }
 
 model Admin {
@@ -75,9 +76,12 @@ model Product {
   imageUrl    String?
   isAvailable Boolean  @default(true)
   categoryId  String
+  salePrice   Float?
+  saleEndsAt  DateTime?
   category    Category @relation(fields: [categoryId], references: [id])
   cartItems   CartItem[]
   orderItems  OrderItem[]
+  wishlist    Wishlist[]
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 }
@@ -131,6 +135,8 @@ model Order {
   paymentStatus     String   @default("PENDING")
   status            String   @default("PENDING")
   otp               String?
+  cardLast4         String?
+  cardBrand         String?
   rejectionReason   String?
   customer          Customer @relation(fields: [customerId], references: [id])
   address           Address  @relation(fields: [addressId], references: [id])
@@ -188,6 +194,16 @@ model ShopConfig {
   baseFee      Float    @default(100)
   perKmRate    Float    @default(30)
   minFee       Float    @default(150)
+  freeDeliveryAbove Float    @default(25000)
   freeAboveKm  Float?
   updatedAt    DateTime @updatedAt @default(now())
+}
+model Wishlist {
+  id         String   @id @default(cuid())
+  customerId String
+  productId  String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  @@unique([customerId, productId])
 }

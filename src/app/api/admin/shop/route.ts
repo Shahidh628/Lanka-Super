@@ -16,6 +16,7 @@ export async function PATCH(req: Request) {
       baseFee: data.baseFee,
       perKmRate: data.perKmRate,
       minFee: data.minFee,
+      freeDeliveryAbove: data.freeDeliveryAbove,
     },
     create: {
       id: "default",
@@ -26,6 +27,7 @@ export async function PATCH(req: Request) {
       baseFee: data.baseFee,
       perKmRate: data.perKmRate,
       minFee: data.minFee,
+      freeDeliveryAbove: data.freeDeliveryAbove,
     },
   });
   return NextResponse.json(updated);

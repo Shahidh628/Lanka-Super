@@ -25,3 +25,21 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* input-fix: force dark text in all form fields */
+input, textarea, select {
+  color: #111827 !important;
+}
+input::placeholder, textarea::placeholder {
+  color: #9ca3af !important;
+}
+input:disabled, textarea:disabled, select:disabled {
+  color: #6b7280 !important;
+  background-color: #f9fafb;
+}
+/* text-contrast-fix: ensure all text has good contrast on light backgrounds */
+body {
+  color: #111827;
+}
+.text-gray-400 { color: #6b7280 !important; }
+.text-gray-500 { color: #4b5563 !important; }
