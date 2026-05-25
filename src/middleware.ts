@@ -1,5 +1,8 @@
-import { auth } from "@/auth";
+import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
+import { authConfig } from "./auth.config";
+
+const { auth } = NextAuth(authConfig);
 
 export default auth((req) => {
   const { nextUrl } = req;
@@ -18,7 +21,7 @@ export default auth((req) => {
     return NextResponse.next();
   }
 
-  const role = session.user.role;
+  const role = session.user?.role;
 
   if (isAuthPage) {
     const dest = role === "ADMIN" ? "/admin" : role === "DELIVERY_PARTNER" ? "/delivery" : "/customer";
