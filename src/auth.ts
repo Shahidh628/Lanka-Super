@@ -1,21 +1,12 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "./lib/prisma";
 
 export type Role = "CUSTOMER" | "ADMIN" | "DELIVERY_PARTNER";
 
-declare module "next-auth" {
-  interface Session {
-    user: { id: string; role: Role; name?: string | null; email?: string | null; image?: string | null }
-  }
-  interface User { role: Role }
-}
-  interface User { role: Role }
-}
-
-
-export const { handlers, auth, signIn, signOut } = NextAuth({
+export const { handlers, signIn, signOut, auth } = NextAuth({
+  trustHost: true,
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
   providers: [
@@ -30,11 +21,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { email: credentials.email as string },
         });
         if (!user) return null;
-        const valid = await bcrypt.compare(
-          credentials.password as string,
-          user.password
-        );
-        if (!valid) return null;
+        const ok = await bcrypt.compare(credentials.password as string, user.password);
+        if (!ok) return null;
         return {
           id: user.id,
           email: user.email,
@@ -47,19 +35,32 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.id = user.id as string;
-        token.role = user.role;
+        token.id = user.id;
+        token.role = (user as { role: Role }).role;
       }
       return token;
     },
     async session({ session, token }) {
       if (token && session.user) {
-        session.user.id = token.id;
-        session.user.role = token.role;
+        session.user.id = token.id as string;
+        session.user.role = token.role as Role;
       }
       return session;
     },
   },
 });
 
-export const { GET, POST } = handlers;
+declare module "next-auth" {
+  interface Session {
+    user: {
+      id: string;
+      role: Role;
+      name?: string | null;
+      email?: string | null;
+      image?: string | null;
+    };
+  }
+  interface User {
+    role: Role;
+  }
+}
