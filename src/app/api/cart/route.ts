@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 
 export async function GET() {
   const session = await auth();
@@ -11,6 +11,6 @@ export async function GET() {
     include: { carts: { include: { items: { include: { product: true } } } } },
   });
 
-  const cart = customer?.carts[0];
+  const cart = customer?.carts;
   return NextResponse.json({ items: cart?.items ?? [] });
 }

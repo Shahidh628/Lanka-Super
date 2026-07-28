@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 const RegisterSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),

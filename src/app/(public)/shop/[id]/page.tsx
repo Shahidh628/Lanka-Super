@@ -1,16 +1,14 @@
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
-import { formatRs } from "@/lib/format";
-import AddToCartButton from "@/components/AddToCartButton";
+import { prisma } from "@/services/prisma";
+import { formatRs } from "@/utils/format";
+import ProductPurchasePanel from "@/components/ProductPurchasePanel";
 
 type Params = Promise<{ id: string }>;
 
 export default async function PublicProductDetail({ params }: { params: Params }) {
   const { id } = await params;
-  const session = await auth();
   const product = await prisma.product.findUnique({
     where: { id },
     include: { category: true },
@@ -34,24 +32,7 @@ export default async function PublicProductDetail({ params }: { params: Params }
             {product.stock > 0 ? `In stock (${product.stock} ${product.unit})` : "Out of stock"}
           </p>
 
-          {session ? (
-            <AddToCartButton productId={product.id} disabled={product.stock === 0} />
-          ) : (
-            <div className="space-y-3">
-              <div className="bg-yellow-50 border-2 border-yellow-300 rounded-xl p-4">
-                <p className="font-semibold text-yellow-900 mb-1">&#128274; Sign in to buy</p>
-                <p className="text-sm text-yellow-800">Create an account or sign in to add products to your cart and place orders.</p>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <Link href={`/login?next=/shop/${product.id}`} className="bg-emerald-600 hover:bg-emerald-700 text-white py-3 rounded-lg text-center font-medium">
-                  Sign in
-                </Link>
-                <Link href="/register" className="border-2 border-emerald-600 text-emerald-700 hover:bg-emerald-50 py-3 rounded-lg text-center font-medium">
-                  Create account
-                </Link>
-              </div>
-            </div>
-          )}
+          <ProductPurchasePanel product={product} />
         </div>
       </div>
     </main>

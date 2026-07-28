@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 import ProductForm from "@/components/ProductForm";
 
 export default async function NewProductPage() {

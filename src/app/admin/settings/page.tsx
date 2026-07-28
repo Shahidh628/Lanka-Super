@@ -1,4 +1,4 @@
-import { getShopConfig } from "@/lib/delivery";
+import { getShopConfig } from "@/services/delivery";
 import ShopSettingsForm from "@/components/ShopSettingsForm";
 
 export default async function AdminSettingsPage() {

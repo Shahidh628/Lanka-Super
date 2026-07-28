@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { calculateDeliveryFee } from "@/lib/delivery";
+import { calculateDeliveryFee } from "@/services/delivery";
 
 export async function POST(req: Request) {
   const { lat, lng, subtotal } = await req.json();

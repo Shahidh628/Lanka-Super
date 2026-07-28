@@ -1,8 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
-import AddToCartButton from "@/components/AddToCartButton";
+import { prisma } from "@/services/prisma";
+import ProductPurchasePanel from "@/components/ProductPurchasePanel";
 
 type Params = Promise<{ id: string }>;
 
@@ -17,7 +17,7 @@ export default async function ProductDetail({ params }: { params: Params }) {
   return (
     <main className="max-w-4xl mx-auto px-6 py-8">
       <Link href="/customer/products" className="text-emerald-700 hover:underline mb-4 inline-block">
-        â† Back to products
+        &larr; Back to products
       </Link>
       <div className="bg-white rounded-2xl shadow-sm border overflow-hidden grid md:grid-cols-2 gap-0">
         <div className="aspect-square relative bg-gray-100">
@@ -32,7 +32,7 @@ export default async function ProductDetail({ params }: { params: Params }) {
           <p className={`text-sm mb-6 ${product.stock > 0 ? "text-green-600" : "text-red-600"}`}>
             {product.stock > 0 ? `In stock (${product.stock} ${product.unit})` : "Out of stock"}
           </p>
-          <AddToCartButton productId={product.id} disabled={product.stock === 0} />
+          <ProductPurchasePanel product={product} />
         </div>
       </div>
     </main>

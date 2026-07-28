@@ -1,28 +1,50 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import type { Icon } from "leaflet";
 
 const MapContainer = dynamic(() => import("react-leaflet").then(m => m.MapContainer), { ssr: false });
 const TileLayer = dynamic(() => import("react-leaflet").then(m => m.TileLayer), { ssr: false });
 const Marker = dynamic(() => import("react-leaflet").then(m => m.Marker), { ssr: false });
-const useMapEvents = dynamic(() => import("react-leaflet").then(m => m.useMapEvents as never), { ssr: false }) as never;
+const ClickPicker = dynamic(() => import("./MapClickHandler"), { ssr: false });
+const MapViewSetter = dynamic(() => import("./MapViewSetter"), { ssr: false });
 
-// Default: Negombo, Sri Lanka (from your location)
-const DEFAULT_CENTER: [number, number] = [7.2086, 79.8358];
+// Shop location: Nawalapitiya, Sri Lanka
+const SHOP_CENTER: [number, number] = [7.0553, 80.5342];
+const DEFAULT_CENTER: [number, number] = SHOP_CENTER;
 
-function ClickPicker({ onPick }: { onPick: (lat: number, lng: number) => void }) {
-  const ReactLeaflet = require("react-leaflet");
-  ReactLeaflet.useMapEvents({
-    click(e: { latlng: { lat: number; lng: number } }) {
-      onPick(e.latlng.lat, e.latlng.lng);
-    },
-  });
-  return null;
-}
+// 30 km radius ≈ 0.27 degrees lat/lng
+const RADIUS_DEG = 0.27;
+const MAP_BOUNDS: [[number, number], [number, number]] = [
+  [SHOP_CENTER[0] - RADIUS_DEG, SHOP_CENTER[1] - RADIUS_DEG],
+  [SHOP_CENTER[0] + RADIUS_DEG, SHOP_CENTER[1] + RADIUS_DEG],
+];
 
-export default function MapPicker({ onChange }: { onChange: (lat: number, lng: number) => void }) {
+export default function MapPicker({
+  onChange,
+  externalPosition,
+}: {
+  onChange: (lat: number, lng: number) => void;
+  externalPosition?: [number, number] | null;
+}) {
   const [position, setPosition] = useState<[number, number] | null>(null);
-  const [icon, setIcon] = useState<unknown>(null);
+  const [confirmed, setConfirmed] = useState(false);
+  const [icon, setIcon] = useState<Icon | null>(null);
+  const onChangeRef = useRef(onChange);
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+  }, [onChange]);
+
+  // When parent successfully geocodes the typed address, that counts as a confirmed
+  // location on its own — move the pin there and report it immediately.
+  useEffect(() => {
+    if (externalPosition) {
+      setPosition(externalPosition);
+      setConfirmed(true);
+      onChangeRef.current(externalPosition[0], externalPosition[1]);
+    }
+  }, [externalPosition]);
 
   useEffect(() => {
     import("leaflet").then((L) => {
@@ -38,31 +60,64 @@ export default function MapPicker({ onChange }: { onChange: (lat: number, lng: n
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const p: [number, number] = [pos.coords.latitude, pos.coords.longitude];
-          setPosition(p);
-          onChange(p[0], p[1]);
+          // GPS is only a starting suggestion, not a confirmed delivery location — it shows a
+          // pin so the customer can see/adjust it, but we do NOT report it to the form until
+          // they explicitly confirm it (by clicking the map or the confirm button below).
+          // Otherwise an order could go out with a real coordinate even though the customer
+          // never actually pinned or confirmed anything.
+          setPosition(prev => prev ?? p);
         },
         () => {}
       );
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function handlePick(lat: number, lng: number) {
     setPosition([lat, lng]);
+    setConfirmed(true);
     onChange(lat, lng);
+  }
+
+  function confirmSuggestedPosition() {
+    if (!position) return;
+    setConfirmed(true);
+    onChange(position[0], position[1]);
   }
 
   return (
     <div className="space-y-2">
       <div className="h-72 rounded-xl overflow-hidden border">
-        <MapContainer center={position ?? DEFAULT_CENTER} zoom={13} style={{ height: "100%", width: "100%" }}>
+        <MapContainer
+          center={position ?? DEFAULT_CENTER}
+          zoom={13}
+          minZoom={11}
+          maxBounds={MAP_BOUNDS}
+          maxBoundsViscosity={1.0}
+          style={{ height: "100%", width: "100%" }}
+        >
           <TileLayer attribution='&copy; OpenStreetMap' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-          {position && icon && <Marker position={position} icon={icon as never} />}
+          {position && icon && <Marker position={position} icon={icon} />}
+          {position && <MapViewSetter position={position} />}
           <ClickPicker onPick={handlePick} />
         </MapContainer>
       </div>
+      {position && !confirmed && (
+        <button
+          type="button"
+          onClick={confirmSuggestedPosition}
+          className="w-full text-sm font-medium bg-amber-50 border border-amber-300 text-amber-800 rounded-lg py-2 hover:bg-amber-100"
+        >
+          Confirm this is my delivery location
+        </button>
+      )}
       <p className="text-xs text-gray-500">
-        Click on the map to pin your exact delivery location
-        {position && ` Â· ${position[0].toFixed(5)}, ${position[1].toFixed(5)}`}
+        {confirmed
+          ? `Location confirmed · You can still click the map to adjust`
+          : position
+          ? `This is your device's approximate location — confirm it above, or click the map to set the exact spot`
+          : `Start typing your address above or click the map to pin your location`}
+        {" · "}Delivery available within 30 km of our shop
       </p>
     </div>
   );

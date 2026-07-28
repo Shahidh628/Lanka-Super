@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 import { redirect } from "next/navigation";
-import { getShopConfig } from "@/lib/delivery";
+import { getShopConfig } from "@/services/delivery";
 import CartItemRow from "@/components/CartItemRow";
+import { lineTotal } from "@/utils/unit";
 
 export default async function CartPage() {
   const session = await auth();
@@ -14,9 +15,9 @@ export default async function CartPage() {
     include: { carts: { include: { items: { include: { product: true } } } } },
   });
 
-  const cart = customer?.carts[0];
+  const cart = customer?.carts;
   const items = cart?.items ?? [];
-  const subtotal = items.reduce((s, i) => s + i.product.price * i.quantity, 0);
+  const subtotal = items.reduce((s, i) => s + lineTotal(i.product, i.quantity), 0);
   const shop = await getShopConfig();
 
   return (
@@ -38,7 +39,8 @@ export default async function CartPage() {
                 id: item.id, quantity: item.quantity,
                 product: {
                   id: item.product.id, name: item.product.name, price: item.product.price,
-                  unit: item.product.unit, imageUrl: item.product.imageUrl,
+                  unit: item.product.unit, sellByWeight: item.product.sellByWeight, minQuantity: item.product.minQuantity,
+                  imageUrl: item.product.imageUrl,
                 },
               }} />
             ))}

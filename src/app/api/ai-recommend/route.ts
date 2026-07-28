@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { generateRecommendation } from "@/lib/ai-recommender";
+import { generateRecommendation } from "@/services/ai-recommender";
 
 export async function POST(req: Request) {
   const session = await auth();

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 import { redirect } from "next/navigation";
-import { formatRs } from "@/lib/format";
+import { formatRs } from "@/utils/format";
 
 const STATUS_COLORS: Record<string, string> = {
   PENDING: "bg-yellow-100 text-yellow-700",
@@ -34,8 +34,7 @@ export default async function OrdersPage() {
       <h1 className="text-3xl font-bold mb-6">My Orders</h1>
       {orders.length === 0 ? (
         <div className="bg-white p-12 rounded-2xl shadow-sm border text-center">
-          <div className="text-6xl mb-4">ðŸ“¦</div>
-          <p className="text-gray-500 mb-4">No orders yet</p>
+          <p className="text-gray-500 mb-4 text-lg font-medium">No orders yet</p>
           <Link href="/customer/products" className="inline-block px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">
             Browse products
           </Link>
@@ -54,7 +53,7 @@ export default async function OrdersPage() {
                 </span>
               </div>
               <div className="text-sm text-gray-600 mb-3">
-                {o.items.length} item(s) Â·{" "}
+                {o.items.length} item(s) ·{" "}
                 {o.paymentMethod === "COD" ? "Cash on Delivery" :
                   o.cardBrand && o.cardLast4 ? `${o.cardBrand} ****${o.cardLast4}` : "Online Payment"}
                 {o.paymentStatus === "PAID" && (
@@ -62,7 +61,7 @@ export default async function OrdersPage() {
                 )}
               </div>
               <div className="flex justify-between items-center pt-3 border-t">
-                <p className="text-sm text-emerald-700">View details â†’</p>
+                <p className="text-sm text-emerald-700">View details &rarr;</p>
                 <p className="font-bold text-emerald-700">{formatRs(o.total)}</p>
               </div>
             </Link>

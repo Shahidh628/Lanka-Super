@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 
 export default async function AdminPartnersPage() {
   const partners = await prisma.deliveryPartner.findMany({

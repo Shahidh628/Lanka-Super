@@ -1,10 +1,10 @@
 import Link from "next/link";
 import Image from "next/image";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 import { redirect } from "next/navigation";
 import WishlistItemActions from "@/components/WishlistItemActions";
-import { formatRs } from "@/lib/format";
+import { formatRs } from "@/utils/format";
 
 export default async function WishlistPage() {
   const session = await auth();
@@ -29,8 +29,7 @@ export default async function WishlistPage() {
 
       {items.length === 0 ? (
         <div className="bg-white p-12 rounded-2xl shadow-sm border text-center">
-          <div className="text-6xl mb-4">ðŸ’š</div>
-          <p className="text-gray-500 mb-4">Your wishlist is empty</p>
+          <p className="text-gray-500 mb-4 text-lg font-medium">Your wishlist is empty</p>
           <p className="text-sm text-gray-400 mb-6">Tap the heart on any product to save it for later</p>
           <Link href="/customer/products" className="inline-block px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700">
             Browse products

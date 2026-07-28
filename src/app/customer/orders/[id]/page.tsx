@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 import OrderChat from "@/components/OrderChat";
 import ReportIssueForm from "@/components/ReportIssueForm";
 import TrackingMap from "@/components/TrackingMap";
@@ -36,7 +36,7 @@ export default async function CustomerOrderPage({ params }: { params: Params }) 
 
   return (
     <main className="max-w-4xl mx-auto px-6 py-8">
-      <Link href="/customer/orders" className="text-emerald-700 hover:underline mb-4 inline-block">â† Back to orders</Link>
+      <Link href="/customer/orders" className="text-emerald-700 hover:underline mb-4 inline-block">Back to orders</Link>
       <h2 className="text-3xl font-bold mb-2">Order #{order.orderNumber}</h2>
       <p className="text-gray-500 mb-6">{new Date(order.createdAt).toLocaleString()}</p>
 
@@ -59,7 +59,7 @@ export default async function CustomerOrderPage({ params }: { params: Params }) 
 
       {showMap && (
         <div className="bg-white p-6 rounded-2xl shadow-sm border mb-6">
-          <h3 className="font-bold mb-3">ðŸ—ºï¸ Live Tracking</h3>
+          <h3 className="font-bold mb-3">Live Tracking</h3>
           <TrackingMap orderId={order.id} customerLat={order.address.latitude!} customerLng={order.address.longitude!} />
           <p className="text-xs text-gray-500 mt-2">Map updates every 5 seconds</p>
         </div>
@@ -67,7 +67,7 @@ export default async function CustomerOrderPage({ params }: { params: Params }) 
 
       {order.status === "OUT_FOR_DELIVERY" && order.otp && (
         <div className="bg-orange-50 border-2 border-orange-300 p-6 rounded-2xl mb-6 text-center">
-          <p className="text-sm text-orange-800 mb-2">Your delivery OTP â€” give this to the rider on arrival:</p>
+          <p className="text-sm text-orange-800 mb-2">Your delivery OTP - give this to the rider on arrival:</p>
           <p className="text-5xl font-bold tracking-widest font-mono text-orange-900">{order.otp}</p>
         </div>
       )}
@@ -79,7 +79,7 @@ export default async function CustomerOrderPage({ params }: { params: Params }) 
             <div className="space-y-2">
               {order.items.map((i) => (
                 <div key={i.id} className="flex justify-between text-sm border-b pb-2 last:border-0">
-                  <span>{i.product.name} Ã— {i.quantity}</span>
+                  <span>{i.product.name} ({i.unitLabel ?? `x ${i.quantity}`})</span>
                   <span>Rs. {(i.price * i.quantity).toFixed(2)}</span>
                 </div>
               ))}

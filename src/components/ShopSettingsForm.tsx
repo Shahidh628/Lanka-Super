@@ -27,17 +27,21 @@ export default function ShopSettingsForm({ config }: { config: Config }) {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const baseFee = parseFloat(form.baseFee);
+    const perKmRate = parseFloat(form.perKmRate);
+    const minFee = parseFloat(form.minFee);
+    const freeDeliveryAbove = parseFloat(form.freeDeliveryAbove);
+
+    if ([baseFee, perKmRate, minFee, freeDeliveryAbove].some(v => !Number.isFinite(v) || v < 0)) {
+      toast.error("Fees cannot be negative");
+      return;
+    }
+
     setLoading(true);
     const res = await fetch("/api/admin/shop", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...form,
-        baseFee: parseFloat(form.baseFee),
-        perKmRate: parseFloat(form.perKmRate),
-        minFee: parseFloat(form.minFee),
-        freeDeliveryAbove: parseFloat(form.freeDeliveryAbove),
-      }),
+      body: JSON.stringify({ ...form, baseFee, perKmRate, minFee, freeDeliveryAbove }),
     });
     setLoading(false);
     if (res.ok) { toast.success("Settings saved"); router.refresh(); }
@@ -77,24 +81,24 @@ export default function ShopSettingsForm({ config }: { config: Config }) {
         <div className="grid grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium mb-1 text-gray-700">Base Fee (Rs.)</label>
-            <input required type="number" step="0.01" value={form.baseFee} onChange={e => setForm({...form, baseFee: e.target.value})}
+            <input required type="number" step="0.01" min="0" value={form.baseFee} onChange={e => setForm({...form, baseFee: e.target.value})}
               className="w-full px-4 py-2 border rounded-lg" />
           </div>
           <div>
             <label className="block text-sm font-medium mb-1 text-gray-700">Per km (Rs.)</label>
-            <input required type="number" step="0.01" value={form.perKmRate} onChange={e => setForm({...form, perKmRate: e.target.value})}
+            <input required type="number" step="0.01" min="0" value={form.perKmRate} onChange={e => setForm({...form, perKmRate: e.target.value})}
               className="w-full px-4 py-2 border rounded-lg" />
           </div>
           <div>
             <label className="block text-sm font-medium mb-1 text-gray-700">Minimum Fee (Rs.)</label>
-            <input required type="number" step="0.01" value={form.minFee} onChange={e => setForm({...form, minFee: e.target.value})}
+            <input required type="number" step="0.01" min="0" value={form.minFee} onChange={e => setForm({...form, minFee: e.target.value})}
               className="w-full px-4 py-2 border rounded-lg" />
           </div>
         </div>
 
         <div>
           <label className="block text-sm font-medium mb-1 text-gray-700">Free Delivery Above (Rs.)</label>
-          <input required type="number" step="0.01" value={form.freeDeliveryAbove} onChange={e => setForm({...form, freeDeliveryAbove: e.target.value})}
+          <input required type="number" step="0.01" min="0" value={form.freeDeliveryAbove} onChange={e => setForm({...form, freeDeliveryAbove: e.target.value})}
             className="w-full px-4 py-2 border rounded-lg" />
           <p className="text-xs text-gray-500 mt-1">Orders at or above this subtotal get free delivery. Set to 0 to disable.</p>
         </div>

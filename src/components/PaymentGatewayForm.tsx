@@ -95,7 +95,7 @@ export default function PaymentGatewayForm({ total, onSubmit, onCancel }: Props)
       <div className="flex justify-between items-start mb-4">
         <div>
           <h3 className="font-bold text-lg">Card Payment</h3>
-          <p className="text-xs text-gray-500">Secure payment Â· Test environment</p>
+          <p className="text-xs text-gray-500">Secure payment · Test environment</p>
         </div>
         <div className="flex gap-1">
           <CardBadge name="VISA" color="bg-blue-600" />
@@ -135,7 +135,7 @@ export default function PaymentGatewayForm({ total, onSubmit, onCancel }: Props)
             <label className="block text-xs font-medium text-gray-700 mb-1">CVV</label>
             <input required type="password" value={card.cvv}
               onChange={(e) => setCard({ ...card, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })}
-              placeholder="â€¢â€¢â€¢"
+              placeholder="€¢€¢€¢"
               className="w-full px-4 py-2 border-2 rounded-lg font-mono focus:border-emerald-500 focus:outline-none" />
           </div>
         </div>
@@ -145,7 +145,7 @@ export default function PaymentGatewayForm({ total, onSubmit, onCancel }: Props)
         )}
 
         <div className="bg-gray-50 rounded-lg p-3 text-xs text-gray-600">
-          <p className="font-semibold mb-1">ðŸ”’ Test Mode</p>
+          <p className="font-semibold mb-1">Test Mode</p>
           <p>Use card <code className="bg-white px-1 rounded">4242 4242 4242 4242</code> for guaranteed success. Any other card has a 90% success rate (simulated).</p>
         </div>
 

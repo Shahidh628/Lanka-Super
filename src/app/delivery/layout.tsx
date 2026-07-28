@@ -17,6 +17,7 @@ export default async function DeliveryLayout({ children }: { children: React.Rea
               </div>
             </Link>
             <Link href="/delivery" className="text-sm hover:text-blue-100">My Orders</Link>
+            <Link href="/delivery/scan" className="text-sm hover:text-blue-100">Scan</Link>
           </div>
           <div className="flex items-center gap-4">
             <span className="text-sm">{session?.user.name}</span>

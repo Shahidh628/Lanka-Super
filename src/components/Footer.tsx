@@ -5,10 +5,10 @@ export default function Footer() {
   return (
     <footer className="bg-gray-900 text-gray-300 mt-12">
       <div className="bg-emerald-700">
-        <div className="max-w-7xl mx-auto px-6 py-4 text-center">
-          <p className="text-white">
-            <span className="font-bold">&#128241; Get New Arrivals and Exclusive Offers</span>
-            <a href="https://wa.me/94755757747" target="_blank" rel="noopener" className="ml-4 inline-block bg-white text-emerald-700 px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-emerald-50">
+        <div className="px-6 md:px-10 lg:px-14 py-4 text-center">
+          <p className="text-white flex flex-wrap items-center justify-center gap-3">
+            <span className="font-bold">Get New Arrivals and Exclusive Offers</span>
+            <a href="https://wa.me/94755757747" target="_blank" rel="noopener" className="inline-block bg-white text-emerald-700 px-4 py-1.5 rounded-lg text-sm font-medium hover:bg-emerald-50">
               Contact us on WhatsApp
             </a>
           </p>
@@ -16,10 +16,10 @@ export default function Footer() {
       </div>
 
       <div className="bg-emerald-800 text-center py-3 text-white text-sm">
-        &#128222; To order by phone, call <strong className="ml-2 text-yellow-300 text-base">+94 75 575 7747</strong>
+        To order by phone, call <strong className="text-yellow-300 text-base">+94 75 575 7747</strong>
       </div>
 
-      <div className="max-w-7xl mx-auto px-6 py-10">
+      <div className="px-6 md:px-10 lg:px-14 py-10">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           <div>
             <Logo variant="compact" size={48} />
@@ -41,6 +41,8 @@ export default function Footer() {
               <li><Link href="/shop?category=fruits" className="hover:text-yellow-300">Fruits</Link></li>
               <li><Link href="/shop?category=dairy" className="hover:text-yellow-300">Dairy &amp; Eggs</Link></li>
               <li><Link href="/shop?category=grains" className="hover:text-yellow-300">Grains &amp; Rice</Link></li>
+              <li><Link href="/shop?category=meat-seafood" className="hover:text-yellow-300">Meat &amp; Seafood</Link></li>
+              <li><Link href="/shop?category=household-cleaning" className="hover:text-yellow-300">Household &amp; Cleaning</Link></li>
             </ul>
           </div>
 
@@ -57,10 +59,10 @@ export default function Footer() {
           <div>
             <h3 className="text-white font-bold mb-4">Get in Touch</h3>
             <ul className="space-y-2 text-sm">
-              <li>&#128205; No 49, Kotmale Road, Nawalapitiya</li>
-              <li>&#128222; <a href="tel:+94755757747" className="hover:text-yellow-300">+94 75 575 7747</a></li>
-              <li>&#9993; <a href="mailto:lankasupernp@gmail.com" className="hover:text-yellow-300">lankasupernp@gmail.com</a></li>
-              <li>&#128340; 8:00 AM &mdash; 10:00 PM daily</li>
+              <li>No 49, Kotmale Road, Nawalapitiya</li>
+              <li><a href="tel:+94755757747" className="hover:text-yellow-300">+94 75 575 7747</a></li>
+              <li><a href="mailto:lankasupernp@gmail.com" className="hover:text-yellow-300">lankasupernp@gmail.com</a></li>
+              <li>8:00 AM &mdash; 10:00 PM daily</li>
             </ul>
           </div>
         </div>

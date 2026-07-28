@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
-import { calculateDeliveryFee } from "@/lib/delivery";
+import { prisma } from "@/services/prisma";
+import { calculateDeliveryFee } from "@/services/delivery";
+import { lineTotal, formatQuantity } from "@/utils/unit";
 
 export async function POST(req: Request) {
   const session = await auth();
@@ -10,22 +11,49 @@ export async function POST(req: Request) {
   const body = await req.json();
   const { fullName, phone, addressLine, city, postalCode, paymentMethod, latitude, longitude, cardBrand, cardLast4, paymentStatus } = body;
 
+  // Require a real, filled-in address and a confirmed map location before an order can be
+  // created. Without this, orders could be placed with blank fields / no pin, and the delivery
+  // fee would silently fall back to the shop's minimum fee instead of being rejected.
+  const missingField = [
+    ["fullName", fullName],
+    ["phone", phone],
+    ["addressLine", addressLine],
+    ["city", city],
+  ].find(([, value]) => typeof value !== "string" || value.trim().length === 0);
+  if (missingField) {
+    return NextResponse.json({ error: `Please provide your ${missingField[0]}.` }, { status: 400 });
+  }
+
+  const hasValidLocation =
+    typeof latitude === "number" && typeof longitude === "number" &&
+    Number.isFinite(latitude) && Number.isFinite(longitude) &&
+    !(latitude === 0 && longitude === 0);
+  if (!hasValidLocation) {
+    return NextResponse.json(
+      { error: "Please pin your delivery location on the map before placing the order." },
+      { status: 400 }
+    );
+  }
+
   const customer = await prisma.customer.findUnique({
     where: { userId: session.user.id },
     include: { carts: { include: { items: { include: { product: true } } } } },
   });
   if (!customer) return NextResponse.json({ error: "Customer not found" }, { status: 404 });
 
-  const cart = customer.carts[0];
+  const cart = customer.carts;
   if (!cart || cart.items.length === 0) return NextResponse.json({ error: "Cart is empty" }, { status: 400 });
 
-  // Compute subtotal using sale price if active
+  const cartItems = cart.items;
+
+  // Compute subtotal using sale price if active, and per-gram/ml pricing for weight/volume products
   const now = new Date();
-  const subtotal = cart.items.reduce((s, i) => {
-    const onSale = i.product.salePrice !== null && (!i.product.saleEndsAt || i.product.saleEndsAt > now);
-    const price = onSale ? i.product.salePrice! : i.product.price;
-    return s + price * i.quantity;
-  }, 0);
+  function lineUnitPrice(product: typeof cartItems[number]["product"]) {
+    const onSale = product.salePrice !== null && (!product.saleEndsAt || product.saleEndsAt > now);
+    const basePrice = onSale ? product.salePrice! : product.price;
+    return lineTotal({ price: basePrice, unit: product.unit, sellByWeight: product.sellByWeight, minQuantity: product.minQuantity }, 1);
+  }
+  const subtotal = cartItems.reduce((s, i) => s + lineUnitPrice(i.product) * i.quantity, 0);
 
   const { fee: deliveryFee } = await calculateDeliveryFee(latitude ?? null, longitude ?? null, subtotal);
   const total = subtotal + deliveryFee;
@@ -50,11 +78,12 @@ export async function POST(req: Request) {
       cardLast4: cardLast4 || null,
       status: "PENDING",
       items: {
-        create: cart.items.map((i) => {
-          const onSale = i.product.salePrice !== null && (!i.product.saleEndsAt || i.product.saleEndsAt > now);
-          const price = onSale ? i.product.salePrice! : i.product.price;
-          return { productId: i.product.id, quantity: i.quantity, price };
-        }),
+        create: cart.items.map((i) => ({
+          productId: i.product.id,
+          quantity: i.quantity,
+          price: lineUnitPrice(i.product),
+          unitLabel: formatQuantity(i.product, i.quantity),
+        })),
       },
     },
   });

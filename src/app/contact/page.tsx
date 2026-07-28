@@ -34,22 +34,22 @@ export default function ContactPage() {
             <h2 className="text-2xl font-bold text-emerald-700 mb-6">Get in Touch</h2>
 
             <div className="space-y-4 mb-8">
-              <InfoCard icon="&#128205;" label="Address">
+              <InfoCard label="Address">
                 No 49, Kotmale Road,<br />
                 Nawalapitiya, Sri Lanka
               </InfoCard>
 
-              <InfoCard icon="&#128222;" label="Phone">
+              <InfoCard label="Phone">
                 <a href="tel:+94755757747" className="text-emerald-700 hover:underline">+94 75 575 7747</a>
               </InfoCard>
 
-              <InfoCard icon="&#9993;" label="Email">
+              <InfoCard label="Email">
                 <a href="mailto:lankasupernp@gmail.com" className="text-emerald-700 hover:underline break-all">
                   lankasupernp@gmail.com
                 </a>
               </InfoCard>
 
-              <InfoCard icon="&#128340;" label="Opening Hours">
+              <InfoCard label="Opening Hours">
                 Every day<br />
                 8:00 AM - 10:00 PM
               </InfoCard>
@@ -88,7 +88,7 @@ export default function ContactPage() {
               </div>
               <a href="https://www.openstreetmap.org/?mlat=7.0497&mlon=80.5334#map=15/7.0497/80.5334"
                 target="_blank" rel="noopener" className="text-xs text-emerald-700 hover:underline mt-2 inline-block">
-                Open in maps &#8599;
+                Open in maps
               </a>
             </div>
           </div>
@@ -103,14 +103,11 @@ export default function ContactPage() {
   );
 }
 
-function InfoCard({ icon, label, children }: { icon: string; label: string; children: React.ReactNode }) {
+function InfoCard({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="bg-emerald-50 p-4 rounded-xl flex gap-4 items-start">
-      <span className="text-2xl" dangerouslySetInnerHTML={{ __html: icon }} />
-      <div>
-        <p className="text-xs uppercase tracking-wide text-emerald-700 font-bold mb-1">{label}</p>
-        <div className="text-gray-800">{children}</div>
-      </div>
+    <div className="bg-emerald-50 p-4 rounded-xl">
+      <p className="text-xs uppercase tracking-wide text-emerald-700 font-bold mb-1">{label}</p>
+      <div className="text-gray-800">{children}</div>
     </div>
   );
 }

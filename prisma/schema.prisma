@@ -8,53 +8,57 @@ datasource db {
 }
 
 model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  password  String
-  name      String
-  phone     String?
-  role      String   @default("CUSTOMER")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  customer        Customer?
-  admin           Admin?
-  deliveryPartner DeliveryPartner?
+  id               String           @id @default(cuid())
+  email            String           @unique
+  password         String
+  name             String
+  phone            String?
+  role             String           @default("CUSTOMER")
+  resetToken       String?
+  resetTokenExpiry DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  admin            Admin?
+  customer         Customer?
+  deliveryPartner  DeliveryPartner?
+
+  @@index([resetToken])
 }
 
 model Customer {
-  id        String   @id @default(cuid())
-  userId    String   @unique
-  address   String?
-  city      String?
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  carts     Cart[]
-  orders    Order[]
-  addresses Address[]
-  complaints Complaint[]
+  id           String        @id @default(cuid())
+  userId       String        @unique
+  address      String?
+  city         String?
+  createdAt    DateTime      @default(now())
+  addresses    Address[]
+  carts        Cart?
   chatMessages ChatMessage[] @relation("CustomerMessages")
-  wishlist  Wishlist[]
+  complaints   Complaint[]
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders       Order[]
+  wishlist     Wishlist[]
 }
 
 model Admin {
   id        String   @id @default(cuid())
   userId    String   @unique
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model DeliveryPartner {
-  id            String   @id @default(cuid())
-  userId        String   @unique
+  id            String        @id @default(cuid())
+  userId        String        @unique
   vehicleType   String?
   licenseNumber String?
-  isAvailable   Boolean  @default(true)
+  isAvailable   Boolean       @default(true)
   currentLat    Float?
   currentLng    Float?
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt     DateTime @default(now())
-  orders        Order[]
+  createdAt     DateTime      @default(now())
   chatMessages  ChatMessage[] @relation("PartnerMessages")
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders        Order[]
 }
 
 model Category {
@@ -62,69 +66,73 @@ model Category {
   name      String    @unique
   slug      String    @unique
   icon      String?
-  products  Product[]
+  imageUrl  String?
   createdAt DateTime  @default(now())
+  products  Product[]
 }
 
 model Product {
-  id          String   @id @default(cuid())
-  name        String
-  description String?
-  price       Float
-  unit        String   @default("each")
-  stock       Int      @default(0)
-  imageUrl    String?
-  isAvailable Boolean  @default(true)
-  categoryId  String
-  salePrice   Float?
-  saleEndsAt  DateTime?
-  category    Category @relation(fields: [categoryId], references: [id])
-  cartItems   CartItem[]
-  orderItems  OrderItem[]
-  wishlist    Wishlist[]
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id           String      @id @default(cuid())
+  name         String
+  description  String?
+  price        Float
+  unit         String      @default("each")
+  stock        Int         @default(0)
+  sellByWeight Boolean     @default(false)
+  minQuantity  Int?
+  imageUrl     String?
+  isAvailable  Boolean     @default(true)
+  categoryId   String
+  salePrice    Float?
+  saleEndsAt   DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  cartItems    CartItem[]
+  orderItems   OrderItem[]
+  category     Category    @relation(fields: [categoryId], references: [id])
+  wishlist     Wishlist[]
 }
 
 model Cart {
   id         String     @id @default(cuid())
   customerId String     @unique
-  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  items      CartItem[]
   createdAt  DateTime   @default(now())
   updatedAt  DateTime   @updatedAt
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items      CartItem[]
 }
 
 model CartItem {
   id        String   @id @default(cuid())
   cartId    String
   productId String
-  quantity  Int      @default(1)
+  quantity  Float    @default(1)
+  createdAt DateTime @default(now())
   cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
   product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
+
   @@unique([cartId, productId])
 }
 
 model Address {
-  id         String   @id @default(cuid())
-  customerId String
-  fullName   String
-  phone      String
+  id          String   @id @default(cuid())
+  customerId  String
+  fullName    String
+  phone       String
   addressLine String
-  city       String
-  postalCode String?
-  latitude   Float?
-  longitude  Float?
-  isDefault  Boolean  @default(false)
-  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  orders     Order[]
-  createdAt  DateTime @default(now())
+  city        String
+  postalCode  String?
+  latitude    Float?
+  longitude   Float?
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orders      Order[]
 }
 
 model Order {
-  id                String   @id @default(cuid())
-  orderNumber       String   @unique
+  id                String           @id @default(cuid())
+  orderNumber       String           @unique
   customerId        String
   addressId         String
   deliveryPartnerId String?
@@ -132,28 +140,29 @@ model Order {
   deliveryFee       Float
   total             Float
   paymentMethod     String
-  paymentStatus     String   @default("PENDING")
-  status            String   @default("PENDING")
+  paymentStatus     String           @default("PENDING")
+  status            String           @default("PENDING")
   otp               String?
   cardLast4         String?
   cardBrand         String?
   rejectionReason   String?
-  customer          Customer @relation(fields: [customerId], references: [id])
-  address           Address  @relation(fields: [addressId], references: [id])
-  deliveryPartner   DeliveryPartner? @relation(fields: [deliveryPartnerId], references: [id])
-  items             OrderItem[]
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
   chatMessages      ChatMessage[]
   complaints        Complaint[]
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  address           Address          @relation(fields: [addressId], references: [id])
+  customer          Customer         @relation(fields: [customerId], references: [id])
+  deliveryPartner   DeliveryPartner? @relation(fields: [deliveryPartnerId], references: [id])
+  items             OrderItem[]
 }
 
 model OrderItem {
   id        String  @id @default(cuid())
   orderId   String
   productId String
-  quantity  Int
+  quantity  Float
   price     Float
+  unitLabel String?
   order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product   Product @relation(fields: [productId], references: [id])
 }
@@ -166,9 +175,9 @@ model ChatMessage {
   sender            String
   message           String
   createdAt         DateTime         @default(now())
-  order             Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
   customer          Customer?        @relation("CustomerMessages", fields: [customerId], references: [id])
   deliveryPartner   DeliveryPartner? @relation("PartnerMessages", fields: [deliveryPartnerId], references: [id])
+  order             Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
 
 model Complaint {
@@ -179,31 +188,33 @@ model Complaint {
   message    String
   status     String   @default("OPEN")
   reply      String?
-  order      Order?   @relation(fields: [orderId], references: [id])
-  customer   Customer @relation(fields: [customerId], references: [id])
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+  customer   Customer @relation(fields: [customerId], references: [id])
+  order      Order?   @relation(fields: [orderId], references: [id])
 }
 
 model ShopConfig {
-  id           String   @id @default("default")
-  shopName     String   @default("Smart Grocery Shop")
-  shopAddress  String   @default("Negombo, Sri Lanka")
-  shopLat      Float    @default(7.2086)
-  shopLng      Float    @default(79.8358)
-  baseFee      Float    @default(100)
-  perKmRate    Float    @default(30)
-  minFee       Float    @default(150)
+  id                String   @id @default("default")
+  shopName          String   @default("Smart Grocery Shop")
+  shopAddress       String   @default("Negombo, Sri Lanka")
+  shopLat           Float    @default(7.2086)
+  shopLng           Float    @default(79.8358)
+  baseFee           Float    @default(100)
+  perKmRate         Float    @default(30)
+  minFee            Float    @default(150)
   freeDeliveryAbove Float    @default(25000)
-  freeAboveKm  Float?
-  updatedAt    DateTime @updatedAt @default(now())
+  freeAboveKm       Float?
+  updatedAt         DateTime @default(now()) @updatedAt
 }
+
 model Wishlist {
   id         String   @id @default(cuid())
   customerId String
   productId  String
+  createdAt  DateTime @default(now())
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
   product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
+
   @@unique([customerId, productId])
 }

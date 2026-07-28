@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 import DeliveryOrderActions from "@/components/DeliveryOrderActions";
 import OrderChat from "@/components/OrderChat";
 import TrackingMap from "@/components/TrackingMap";
@@ -34,18 +34,18 @@ export default async function DeliveryOrderPage({ params }: { params: Params }) 
 
   return (
     <main className="max-w-5xl mx-auto px-6 py-8">
-      <Link href="/delivery" className="text-blue-700 hover:underline mb-4 inline-block">â† Back to my orders</Link>
+      <Link href="/delivery" className="text-blue-700 hover:underline mb-4 inline-block">Back to my orders</Link>
       <h2 className="text-3xl font-bold mb-2">Order #{order.orderNumber}</h2>
       <p className="text-gray-500 mb-6">Status: {order.status.replace(/_/g, " ")}</p>
 
       {showMap && (
         <div className="bg-white p-6 rounded-2xl shadow-sm border mb-6">
           <div className="flex justify-between items-center mb-3">
-            <h3 className="font-bold">ðŸ—ºï¸ Navigation</h3>
+            <h3 className="font-bold">Navigation</h3>
             <a target="_blank" rel="noopener"
               href={`https://www.openstreetmap.org/directions?to=${order.address.latitude},${order.address.longitude}`}
               className="text-sm text-blue-700 hover:underline">
-              Open directions â†—
+              Open directions
             </a>
           </div>
           <TrackingMap orderId={order.id} customerLat={order.address.latitude!} customerLng={order.address.longitude!} />
@@ -70,7 +70,7 @@ export default async function DeliveryOrderPage({ params }: { params: Params }) 
             <div className="space-y-2">
               {order.items.map((i) => (
                 <div key={i.id} className="flex justify-between text-sm border-b pb-2 last:border-0">
-                  <span>{i.product.name} Ã— {i.quantity}</span>
+                  <span>{i.product.name} ({i.unitLabel ?? `x ${i.quantity}`})</span>
                   <span>Rs. {(i.price * i.quantity).toFixed(2)}</span>
                 </div>
               ))}
@@ -84,7 +84,17 @@ export default async function DeliveryOrderPage({ params }: { params: Params }) 
           <OrderChat orderId={order.id} sender="PARTNER" />
         </div>
 
-        <DeliveryOrderActions orderId={order.id} currentStatus={order.status} otp={order.otp} />
+        <div className="space-y-4">
+          <DeliveryOrderActions orderId={order.id} currentStatus={order.status} otp={order.otp} />
+          {order.status !== "DELIVERED" && order.status !== "CANCELLED" && (
+            <Link
+              href="/delivery/scan"
+              className="block text-center bg-white border border-blue-600 text-blue-700 hover:bg-blue-50 py-2.5 rounded-lg text-sm font-medium"
+            >
+              Scan parcel QR to update status
+            </Link>
+          )}
+        </div>
       </div>
     </main>
   );

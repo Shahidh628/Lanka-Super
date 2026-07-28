@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 import ComplaintReply from "@/components/ComplaintReply";
 
 const ISSUE_LABELS: Record<string, string> = {
@@ -30,7 +30,7 @@ export default async function AdminComplaintsPage() {
                   <p className="font-bold">{ISSUE_LABELS[c.issueType] ?? c.issueType}</p>
                   <p className="text-sm text-gray-500">
                     {c.customer.user.name} ({c.customer.user.email})
-                    {c.order ? ` Â· Order #${c.order.orderNumber}` : ""}
+                    {c.order ? ` · Order #${c.order.orderNumber}` : ""}
                   </p>
                   <p className="text-xs text-gray-400 mt-1">{new Date(c.createdAt).toLocaleString()}</p>
                 </div>

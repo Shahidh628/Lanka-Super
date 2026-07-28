@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 import ProductForm from "@/components/ProductForm";
 
 type Params = Promise<{ id: string }>;

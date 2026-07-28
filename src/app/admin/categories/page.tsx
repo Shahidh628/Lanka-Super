@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { prisma } from "@/lib/prisma";
+import Image from "next/image";
+import { prisma } from "@/services/prisma";
 import CategoryActions from "@/components/CategoryActions";
 import AddCategoryForm from "@/components/AddCategoryForm";
 
@@ -21,7 +22,7 @@ export default async function AdminCategoriesPage() {
         <table className="w-full">
           <thead className="bg-gray-50 border-b">
             <tr className="text-left text-sm text-gray-700">
-              <th className="px-4 py-3">Icon</th>
+              <th className="px-4 py-3">Image</th>
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Slug</th>
               <th className="px-4 py-3">Products</th>
@@ -31,12 +32,16 @@ export default async function AdminCategoriesPage() {
           <tbody>
             {categories.map((c) => (
               <tr key={c.id} className="border-b text-sm text-gray-900">
-                <td className="px-4 py-3 text-3xl">{c.icon}</td>
+                <td className="px-4 py-3">
+                  <span className="block w-10 h-10 rounded-lg overflow-hidden bg-gray-100 relative">
+                    {c.imageUrl && <Image src={c.imageUrl} alt="" fill className="object-cover" sizes="40px" />}
+                  </span>
+                </td>
                 <td className="px-4 py-3 font-medium">{c.name}</td>
                 <td className="px-4 py-3 text-gray-600 font-mono text-xs">{c.slug}</td>
                 <td className="px-4 py-3">{c._count.products}</td>
                 <td className="px-4 py-3">
-                  <CategoryActions id={c.id} hasProducts={c._count.products > 0} />
+                  <CategoryActions category={c} hasProducts={c._count.products > 0} />
                 </td>
               </tr>
             ))}

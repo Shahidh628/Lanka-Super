@@ -40,13 +40,13 @@ export default function AboutPage() {
         </section>
 
         <section className="grid md:grid-cols-3 gap-6">
-          <Card icon="&#127919;" title="Our Mission">
+          <Card title="Our Mission">
             To make grocery shopping effortless, affordable, and accessible for every Sri Lankan household.
           </Card>
-          <Card icon="&#127793;" title="Our Vision">
+          <Card title="Our Vision">
             To be Sri Lanka&apos;s most trusted grocery delivery platform, known for freshness, speed, and innovation.
           </Card>
-          <Card icon="&#128154;" title="Our Values">
+          <Card title="Our Values">
             Quality, transparency, customer care, and supporting local Sri Lankan producers and farmers.
           </Card>
         </section>
@@ -54,12 +54,12 @@ export default function AboutPage() {
         <section className="bg-emerald-50 p-8 rounded-2xl">
           <h2 className="text-2xl font-bold text-emerald-700 mb-6 text-center">Why Choose Lanka Super?</h2>
           <div className="grid md:grid-cols-2 gap-4">
-            <Feature icon="&#128666;" title="Fast Delivery">Same-day delivery across Nawalapitiya and surrounding areas.</Feature>
-            <Feature icon="&#129373;" title="Fresh Quality">Hand-picked produce sourced daily from local farms and trusted suppliers.</Feature>
-            <Feature icon="&#128241;" title="Live Tracking">Track your delivery in real-time on a map from order to doorstep.</Feature>
-            <Feature icon="&#129302;" title="AI Budget Assistant">Smart grocery suggestions based on your budget, family size, and needs.</Feature>
-            <Feature icon="&#128274;" title="OTP-Secured Delivery">Every delivery confirmed with a one-time password for your security.</Feature>
-            <Feature icon="&#128172;" title="Direct Chat">Communicate directly with your delivery partner for special instructions.</Feature>
+            <Feature title="Fast Delivery">Same-day delivery across Nawalapitiya and surrounding areas.</Feature>
+            <Feature title="Fresh Quality">Hand-picked produce sourced daily from local farms and trusted suppliers.</Feature>
+            <Feature title="Live Tracking">Track your delivery in real-time on a map from order to doorstep.</Feature>
+            <Feature title="AI Budget Assistant">Smart grocery suggestions based on your budget, family size, and needs.</Feature>
+            <Feature title="OTP-Secured Delivery">Every delivery confirmed with a one-time password for your security.</Feature>
+            <Feature title="Direct Chat">Communicate directly with your delivery partner for special instructions.</Feature>
           </div>
         </section>
 
@@ -74,24 +74,20 @@ export default function AboutPage() {
   );
 }
 
-function Card({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
+function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="bg-white p-6 rounded-2xl shadow-sm border">
-      <div className="text-4xl mb-3" dangerouslySetInnerHTML={{ __html: icon }} />
       <h3 className="font-bold text-lg mb-2 text-gray-900">{title}</h3>
       <p className="text-sm text-gray-700">{children}</p>
     </div>
   );
 }
 
-function Feature({ icon, title, children }: { icon: string; title: string; children: React.ReactNode }) {
+function Feature({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="flex gap-3">
-      <span className="text-2xl shrink-0" dangerouslySetInnerHTML={{ __html: icon }} />
-      <div>
-        <p className="font-semibold text-gray-900">{title}</p>
-        <p className="text-sm text-gray-700">{children}</p>
-      </div>
+    <div>
+      <p className="font-semibold text-gray-900">{title}</p>
+      <p className="text-sm text-gray-700">{children}</p>
     </div>
   );
 }

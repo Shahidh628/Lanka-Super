@@ -18,6 +18,39 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPayment, setShowPayment] = useState(false);
+  const [geocodedPosition, setGeocodedPosition] = useState<[number, number] | null>(null);
+  const [geocodeStatus, setGeocodeStatus] = useState<"idle" | "loading" | "found" | "notfound">("idle");
+
+  // Auto-geocode when address + city are filled in
+  useEffect(() => {
+    const address = form.addressLine.trim();
+    const city = form.city.trim();
+    if (!address || !city) return;
+
+    setGeocodeStatus("loading");
+    const t = setTimeout(async () => {
+      try {
+        const query = encodeURIComponent(`${address}, ${city}, Sri Lanka`);
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?q=${query}&format=json&limit=1&countrycodes=lk`,
+          { headers: { "Accept-Language": "en" } }
+        );
+        const data = await res.json();
+        if (data.length > 0) {
+          const lat = parseFloat(data[0].lat);
+          const lng = parseFloat(data[0].lon);
+          setGeocodedPosition([lat, lng]);
+          setForm(prev => ({ ...prev, latitude: lat, longitude: lng }));
+          setGeocodeStatus("found");
+        } else {
+          setGeocodeStatus("notfound");
+        }
+      } catch {
+        setGeocodeStatus("notfound");
+      }
+    }, 800);
+    return () => clearTimeout(t);
+  }, [form.addressLine, form.city]);
 
   useEffect(() => {
     if (!form.latitude || !form.longitude) return;
@@ -35,7 +68,7 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
 
   function validate(): boolean {
     if (!form.latitude || !form.longitude) {
-      setError("Please pin your delivery location on the map");
+      setError("Please enter your address so your location can be found, or pin it on the map manually.");
       return false;
     }
     if (!form.fullName || !form.phone || !form.addressLine || !form.city) {
@@ -57,7 +90,13 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
       }),
     });
     setLoading(false);
-    if (!res.ok) { setError("Failed to place order"); toast.error("Order failed"); return; }
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const message = data.error || "Failed to place order";
+      setError(message);
+      toast.error(message);
+      return;
+    }
     const data = await res.json();
     toast.success("Order placed successfully!");
     router.push(`/customer/orders/success?orderNumber=${data.orderNumber}`);
@@ -110,13 +149,17 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
         </div>
         <div>
           <label className="block text-sm font-medium mb-1 text-gray-700">Address</label>
-          <input required value={form.addressLine} onChange={e => setForm({...form, addressLine: e.target.value})}
+          <input required value={form.addressLine}
+            onChange={e => { setForm({...form, addressLine: e.target.value, latitude: 0, longitude: 0}); setGeocodeStatus("idle"); setGeocodedPosition(null); }}
+            placeholder="House no, street name"
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
         </div>
         <div className="grid grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium mb-1 text-gray-700">City</label>
-            <input required value={form.city} onChange={e => setForm({...form, city: e.target.value})}
+            <input required value={form.city}
+              onChange={e => { setForm({...form, city: e.target.value, latitude: 0, longitude: 0}); setGeocodeStatus("idle"); setGeocodedPosition(null); }}
+              placeholder="e.g. Nawalapitiya"
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
           </div>
           <div>
@@ -126,9 +169,23 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
           </div>
         </div>
 
+        {/* Geocode status */}
+        {geocodeStatus === "loading" && (
+          <p className="text-xs text-gray-400">Looking up your address on the map...</p>
+        )}
+        {geocodeStatus === "found" && (
+          <p className="text-xs text-emerald-600 font-medium">Location found — pin placed on map. You can drag it to adjust.</p>
+        )}
+        {geocodeStatus === "notfound" && (
+          <p className="text-xs text-amber-600">Address not found automatically — please pin your location on the map below.</p>
+        )}
+
         <div>
-          <label className="block text-sm font-medium mb-2 text-gray-700">Pin Your Location on Map</label>
-          <MapPicker onChange={(lat, lng) => setForm(prev => ({ ...prev, latitude: lat, longitude: lng }))} />
+          <label className="block text-sm font-medium mb-2 text-gray-700">Delivery Location</label>
+          <MapPicker
+            onChange={(lat, lng) => setForm(prev => ({ ...prev, latitude: lat, longitude: lng }))}
+            externalPosition={geocodedPosition}
+          />
         </div>
 
         <div className="pt-2">
@@ -141,7 +198,6 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
                 <p className="font-medium text-gray-900">Cash on Delivery</p>
                 <p className="text-sm text-gray-600">Pay with cash when your order arrives</p>
               </div>
-              <span className="text-2xl">&#128181;</span>
             </label>
             <label className="flex items-center gap-3 p-3 border-2 rounded-lg cursor-pointer hover:bg-gray-50 transition has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50">
               <input type="radio" name="payment" value="ONLINE" checked={form.paymentMethod === "ONLINE"}
@@ -179,7 +235,7 @@ function OrderSummary({ items, subtotal, fee, feeLoading, feeInfo, shopName, amo
       <div className="space-y-2 text-sm mb-4 text-gray-800">
         {items.map((i) => (
           <div key={i.id} className="flex justify-between">
-            <span className="truncate">{i.name} x {i.qty}</span>
+            <span className="truncate">{i.name}</span>
             <span>Rs. {i.total.toFixed(2)}</span>
           </div>
         ))}

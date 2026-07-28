@@ -2,7 +2,7 @@ import { ProductGridSkeleton } from "@/components/Skeletons";
 
 export default function ProductsLoading() {
   return (
-    <main className="max-w-7xl mx-auto px-4 py-6">
+    <main className="px-4 md:px-8 lg:px-12 py-6">
       <div className="flex flex-col md:flex-row gap-6">
         <aside className="md:w-60 shrink-0">
           <div className="bg-white rounded-xl border p-4">

@@ -47,7 +47,7 @@ export default function ReportIssueForm({ orderId }: { orderId: string }) {
       </select>
       <textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Describe the issue..." rows={3} required
         className="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
-      {sent && <p className="text-green-600 text-sm">âœ“ Reported. Admin will respond soon.</p>}
+      {sent && <p className="text-green-600 text-sm">Reported. Admin will respond soon.</p>}
       <div className="flex gap-2">
         <button type="button" onClick={() => setOpen(false)} className="flex-1 border py-2 rounded-lg text-sm">Cancel</button>
         <button type="submit" disabled={loading} className="flex-1 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white py-2 rounded-lg text-sm font-medium">

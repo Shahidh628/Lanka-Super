@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/services/prisma";
 import PublicNav from "@/components/PublicNav";
 import Footer from "@/components/Footer";
 

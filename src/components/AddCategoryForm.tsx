@@ -6,7 +6,7 @@ import toast from "react-hot-toast";
 export default function AddCategoryForm() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ name: "", slug: "", icon: "" });
+  const [form, setForm] = useState({ name: "", slug: "", imageUrl: "" });
   const [loading, setLoading] = useState(false);
 
   function autoSlug(name: string) {
@@ -24,7 +24,7 @@ export default function AddCategoryForm() {
     setLoading(false);
     if (res.ok) {
       toast.success("Category added");
-      setForm({ name: "", slug: "", icon: "" });
+      setForm({ name: "", slug: "", imageUrl: "" });
       setOpen(false);
       router.refresh();
     } else {
@@ -57,10 +57,10 @@ export default function AddCategoryForm() {
           className="w-full px-3 py-2 border rounded-lg text-sm font-mono" />
       </div>
       <div>
-        <label className="block text-xs font-medium mb-1 text-gray-700">Icon (emoji)</label>
-        <input value={form.icon} onChange={(e) => setForm({ ...form, icon: e.target.value })}
-          placeholder="paste emoji"
-          className="w-full px-3 py-2 border rounded-lg text-sm text-2xl" />
+        <label className="block text-xs font-medium mb-1 text-gray-700">Image URL</label>
+        <input type="url" value={form.imageUrl} onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+          placeholder="https://..."
+          className="w-full px-3 py-2 border rounded-lg text-sm" />
       </div>
       <div className="flex gap-2">
         <button type="button" onClick={() => setOpen(false)} className="px-3 py-2 border rounded-lg text-sm">Cancel</button>

@@ -1,0 +1,204 @@
+import { GoogleGenerativeAI } from "@google/generative-ai";
+import { prisma } from "./prisma";
+import { lineTotal, formatQuantity } from "@/utils/unit";
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
+
+// Categories that make sense as cooking ingredients. Meal suggestions should never pull from
+// non-food departments (cleaning supplies, personal care, baby care, etc.) even if a product
+// name happens to share a substring with an ingredient (e.g. "ginger" ~ "Ginger Beer").
+const INGREDIENT_CATEGORIES = new Set([
+  "vegetables", "fruits", "dairy & eggs", "grains & rice", "spices & condiments",
+  "meat, fish & seafood", "bakery", "frozen foods", "noodles, pasta & canned food",
+]);
+
+function wordBoundaryIncludes(haystack: string, needle: string): boolean {
+  if (!needle) return false;
+  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`\\b${escaped}\\b`, "i").test(haystack);
+}
+
+// Which measurement family a product's base unit belongs to — used to tell whether an AI-given
+// gram/ml amount actually applies to a given product (a "kg" product wants grams, an "L" product
+// wants ml; mismatches fall back to a sane default rather than misapplying the number).
+function unitFamily(unit: string): "weight" | "volume" | null {
+  const u = unit.trim().toLowerCase();
+  if (u === "kg" || u === "g") return "weight";
+  if (u === "l" || u === "ml") return "volume";
+  return null;
+}
+
+type RawIngredient = { name: string; amount: number; unit: "g" | "ml" | "pcs" };
+
+const FALLBACK_INGREDIENTS: RawIngredient[] = [
+  { name: "rice", amount: 500, unit: "g" },
+  { name: "vegetables", amount: 300, unit: "g" },
+  { name: "oil", amount: 30, unit: "ml" },
+  { name: "salt", amount: 10, unit: "g" },
+];
+
+export type MealSuggestion = {
+  productId: string;
+  productName: string;
+  imageUrl: string | null;
+  unit: string;
+  unitPrice: number;
+  quantity: number;
+  quantityLabel: string;
+  lineTotal: number;
+  categoryName: string;
+};
+
+export type MealResult = {
+  meal: string;
+  ingredients: string[];
+  suggestions: MealSuggestion[];
+  groceryTotal: number;
+  deliveryFee: number;
+  grandTotal: number;
+  remainingBudget: number;
+  budget: number;
+  notFound: string[];
+  message: string;
+  usedFallback: boolean;
+};
+
+export async function getMealRecommendations(
+  meal: string,
+  people: number,
+  budget: number,
+  deliveryFee: number
+): Promise<MealResult> {
+  const groceryBudget = budget - deliveryFee;
+
+  const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+
+  const prompt = `You are a Sri Lankan grocery shopping assistant helping a customer cook a specific dish at home.
+
+List ONLY the real, edible cooking ingredients needed to make "${meal}" for ${people} people — the actual items that go into the recipe (proteins, vegetables, spices, grains, dairy, etc.) — each with a realistic amount for that many people.
+
+Rules:
+- Always include the main starch/grain base if the dish needs one (e.g. rice for biriyani, flour for roti).
+- Include the whole and ground spices actually used in an authentic version of this dish, in realistic small amounts — spices are measured in grams, not kilograms (e.g. ginger for 4 people is around 20-40g, not 1kg).
+- Do NOT include beverages, snacks, desserts, side dishes, or anything not directly cooked into this recipe.
+- Do NOT include any non-food items (no tissues, cleaning products, packaging, utensils, etc.).
+- Use simple, lowercase, singular ingredient names (e.g. "onion" not "onions", "chicken" not "chicken pieces").
+- For each ingredient give "amount" (a number) and "unit": use "g" for anything measured by weight (spices, vegetables, meat, rice, flour, etc.), "ml" for liquids (oil, milk, water), or "pcs" for items counted individually (eggs, whole limes).
+
+Return ONLY a JSON array of objects, nothing else, in this exact shape. Example for "chicken biriyani for 4 people":
+[{"name":"basmati rice","amount":600,"unit":"g"},{"name":"chicken","amount":800,"unit":"g"},{"name":"onion","amount":300,"unit":"g"},{"name":"tomato","amount":200,"unit":"g"},{"name":"yogurt","amount":150,"unit":"g"},{"name":"garlic","amount":20,"unit":"g"},{"name":"ginger","amount":20,"unit":"g"},{"name":"chili powder","amount":15,"unit":"g"},{"name":"turmeric","amount":5,"unit":"g"},{"name":"cinnamon","amount":5,"unit":"g"},{"name":"cardamom","amount":5,"unit":"g"},{"name":"salt","amount":15,"unit":"g"},{"name":"oil","amount":60,"unit":"ml"}]`;
+
+  let rawIngredients: RawIngredient[] = [];
+  let usedFallback = false;
+  try {
+    const result = await model.generateContent(prompt);
+    const text = result.response.text().trim();
+    const match = text.match(/\[[\s\S]*\]/);
+    if (match) {
+      const parsed = JSON.parse(match[0]);
+      if (Array.isArray(parsed)) {
+        rawIngredients = parsed
+          .filter((x): x is { name: unknown; amount: unknown; unit: unknown } => !!x && typeof x.name === "string")
+          .map((x) => ({
+            name: x.name as string,
+            amount: Number(x.amount) > 0 ? Number(x.amount) : 100,
+            unit: x.unit === "ml" || x.unit === "pcs" ? x.unit : "g",
+          }));
+      }
+    }
+    if (rawIngredients.length === 0) {
+      throw new Error("Gemini returned no parsable ingredient list");
+    }
+  } catch (err) {
+    console.error("Gemini error:", err);
+    rawIngredients = FALLBACK_INGREDIENTS;
+    usedFallback = true;
+  }
+  const ingredients = rawIngredients.map((i) => i.name);
+
+  const allProducts = await prisma.product.findMany({
+    where: { isAvailable: true, stock: { gt: 0 } },
+    include: { category: true },
+  });
+
+  // Only match against genuine cooking-ingredient categories — this is what keeps things like
+  // "Ginger Beer" or household/personal-care items from being suggested for a recipe.
+  const cookingProducts = allProducts.filter(p => INGREDIENT_CATEGORIES.has(p.category.name.toLowerCase()));
+
+  const now = new Date();
+  const suggestions: MealSuggestion[] = [];
+  const matched = new Set<string>();
+  const notFound: string[] = [];
+
+  for (const raw of rawIngredients) {
+    const ing = raw.name.toLowerCase().trim();
+
+    const match = cookingProducts.find(p => {
+      if (matched.has(p.id)) return false;
+      const name = p.name.toLowerCase();
+      const firstWord = name.split(" ")[0];
+      return wordBoundaryIncludes(name, ing) || wordBoundaryIncludes(ing, firstWord);
+    });
+
+    if (match) {
+      matched.add(match.id);
+      const onSale = match.salePrice !== null && (!match.saleEndsAt || match.saleEndsAt > now);
+      const price = onSale ? match.salePrice! : match.price;
+      const priced = { price, unit: match.unit, sellByWeight: match.sellByWeight, minQuantity: match.minQuantity };
+
+      // Sold loose (kg/g/L/ml): use the AI's gram/ml estimate directly, as long as it's in the
+      // right measurement family for this product. A mismatch (e.g. AI said "pcs") or a missing
+      // amount falls back to a sensible 100g/100ml default rather than buying a whole kilo.
+      // Sold as a whole unit (each/pack/bottle): one of that unit covers a single recipe.
+      const qty = match.sellByWeight
+        ? Math.max(
+            Math.round((unitFamily(match.unit) === (raw.unit === "ml" ? "volume" : raw.unit === "g" ? "weight" : null) ? raw.amount : 100) / 5) * 5,
+            match.minQuantity ?? 1
+          )
+        : raw.unit === "pcs"
+          ? Math.max(1, Math.round(raw.amount))
+          : 1;
+
+      suggestions.push({
+        productId: match.id,
+        productName: match.name,
+        imageUrl: match.imageUrl,
+        unit: match.unit,
+        unitPrice: price,
+        quantity: qty,
+        quantityLabel: formatQuantity(priced, qty),
+        lineTotal: lineTotal(priced, qty),
+        categoryName: match.category.name,
+      });
+    } else {
+      notFound.push(raw.name);
+    }
+  }
+
+  let groceryTotal = suggestions.reduce((s, x) => s + x.lineTotal, 0);
+
+  while (groceryTotal > groceryBudget && suggestions.length > 0) {
+    suggestions.sort((a, b) => b.lineTotal - a.lineTotal);
+    const removed = suggestions.shift();
+    if (removed) notFound.push(`${removed.productName} (over budget)`);
+    groceryTotal = suggestions.reduce((s, x) => s + x.lineTotal, 0);
+  }
+
+  return {
+    meal,
+    ingredients,
+    suggestions,
+    groceryTotal,
+    deliveryFee,
+    grandTotal: groceryTotal + deliveryFee,
+    remainingBudget: budget - (groceryTotal + deliveryFee),
+    budget,
+    notFound,
+    message: usedFallback
+      ? "AI service is temporarily unavailable - showing basic staple ingredients instead"
+      : suggestions.length > 0
+        ? `Suggested ingredients for ${meal}`
+        : "Could not find matching products for this meal",
+    usedFallback,
+  };
+}
