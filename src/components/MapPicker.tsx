@@ -20,21 +20,49 @@ const MAP_BOUNDS: [[number, number], [number, number]] = [
   [SHOP_CENTER[0] + RADIUS_DEG, SHOP_CENTER[1] + RADIUS_DEG],
 ];
 
+// Reverse-geocodes a confirmed pin back into an address line + city, so the customer
+// doesn't have to type an address at all if they just confirm their detected location
+// (mirrors how ride-hailing apps like PickMe pre-fill the pickup point from GPS).
+async function reverseGeocode(lat: number, lng: number): Promise<{ addressLine: string; city: string } | null> {
+  try {
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&addressdetails=1`,
+      { headers: { "Accept-Language": "en" } }
+    );
+    const data = await res.json();
+    const a = data?.address;
+    if (!a) return null;
+    const addressLine = [a.house_number, a.road].filter(Boolean).join(" ") || a.neighbourhood || a.suburb || "";
+    const city = a.city || a.town || a.village || a.suburb || a.county || "";
+    if (!addressLine && !city) return null;
+    return { addressLine, city };
+  } catch {
+    return null;
+  }
+}
+
 export default function MapPicker({
   onChange,
   externalPosition,
+  onAddressFound,
 }: {
   onChange: (lat: number, lng: number) => void;
   externalPosition?: [number, number] | null;
+  onAddressFound?: (addressLine: string, city: string) => void;
 }) {
   const [position, setPosition] = useState<[number, number] | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [icon, setIcon] = useState<Icon | null>(null);
   const onChangeRef = useRef(onChange);
+  const onAddressFoundRef = useRef(onAddressFound);
 
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
+
+  useEffect(() => {
+    onAddressFoundRef.current = onAddressFound;
+  }, [onAddressFound]);
 
   // When parent successfully geocodes the typed address, that counts as a confirmed
   // location on its own — move the pin there and report it immediately.
@@ -77,12 +105,18 @@ export default function MapPicker({
     setPosition([lat, lng]);
     setConfirmed(true);
     onChange(lat, lng);
+    reverseGeocode(lat, lng).then((addr) => {
+      if (addr) onAddressFoundRef.current?.(addr.addressLine, addr.city);
+    });
   }
 
   function confirmSuggestedPosition() {
     if (!position) return;
     setConfirmed(true);
     onChange(position[0], position[1]);
+    reverseGeocode(position[0], position[1]).then((addr) => {
+      if (addr) onAddressFoundRef.current?.(addr.addressLine, addr.city);
+    });
   }
 
   return (

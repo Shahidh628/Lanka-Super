@@ -57,9 +57,12 @@ export default function AIAssistantForm() {
   const [adding, setAdding] = useState(false);
   const [added, setAdded] = useState(false);
 
-  // Auto-geocode when address + city filled
+  // Auto-geocode when address + city filled (skip if we already have a confirmed pin
+  // from GPS/map — that's more accurate than re-deriving it from text, and prevents the
+  // pin from jumping right after reverse-geocode auto-fills these same fields).
   useEffect(() => {
     if (!address.line.trim() || !address.city.trim()) return;
+    if (form.latitude && form.longitude) return;
     setGeocodeStatus("loading");
     const t = setTimeout(async () => {
       try {
@@ -182,6 +185,12 @@ export default function AIAssistantForm() {
           <MapPicker
             onChange={(lat, lng) => updateForm({ latitude: lat, longitude: lng })}
             externalPosition={geocodedPosition}
+            onAddressFound={(line, city) =>
+              setAddress(prev => ({
+                line: prev.line.trim() ? prev.line : line,
+                city: prev.city.trim() ? prev.city : city,
+              }))
+            }
           />
         </div>
 

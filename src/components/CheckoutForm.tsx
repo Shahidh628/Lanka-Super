@@ -7,7 +7,40 @@ import PaymentGatewayForm from "./PaymentGatewayForm";
 
 type Item = { id: string; name: string; qty: number; total: number };
 
-export default function CheckoutForm({ defaultName, subtotal, items, shopName }: { defaultName: string; subtotal: number; items: Item[]; shopName: string }) {
+// Loads PayHere's hosted checkout script once and resolves when window.payhere is ready.
+let payhereScriptPromise: Promise<void> | null = null;
+function loadPayhereScript(): Promise<void> {
+  if (typeof window !== "undefined" && (window as unknown as { payhere?: unknown }).payhere) {
+    return Promise.resolve();
+  }
+  if (!payhereScriptPromise) {
+    payhereScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://www.payhere.lk/lib/payhere.js";
+      script.async = true;
+      script.onload = () => resolve();
+      script.onerror = () => {
+        // Don't cache a failed load — a transient network blip shouldn't permanently
+        // block payment for the rest of the session; let the next attempt retry.
+        payhereScriptPromise = null;
+        reject(new Error("Could not load the payment gateway. Check your connection and try again."));
+      };
+      document.body.appendChild(script);
+    });
+  }
+  return payhereScriptPromise;
+}
+
+type PayhereWindow = Window & {
+  payhere: {
+    onCompleted?: (orderId: string) => void;
+    onDismissed?: () => void;
+    onError?: (message: string) => void;
+    startPayment: (payload: Record<string, unknown>) => void;
+  };
+};
+
+export default function CheckoutForm({ defaultName, subtotal, items, shopName, payhereEnabled }: { defaultName: string; subtotal: number; items: Item[]; shopName: string; payhereEnabled: boolean }) {
   const router = useRouter();
   const [form, setForm] = useState({
     fullName: defaultName, phone: "", addressLine: "", city: "", postalCode: "",
@@ -21,11 +54,13 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
   const [geocodedPosition, setGeocodedPosition] = useState<[number, number] | null>(null);
   const [geocodeStatus, setGeocodeStatus] = useState<"idle" | "loading" | "found" | "notfound">("idle");
 
-  // Auto-geocode when address + city are filled in
+  // Auto-geocode when address + city are filled in (skip if we already have a
+  // confirmed pin from GPS/map — that's more accurate than re-deriving it from text).
   useEffect(() => {
     const address = form.addressLine.trim();
     const city = form.city.trim();
     if (!address || !city) return;
+    if (form.latitude && form.longitude) return;
 
     setGeocodeStatus("loading");
     const t = setTimeout(async () => {
@@ -102,12 +137,80 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
     router.push(`/customer/orders/success?orderNumber=${data.orderNumber}`);
   }
 
+  // Real PayHere sandbox flow: create the order up front (payment PENDING), get a signed
+  // payment request from the server, then hand off to PayHere's own hosted checkout popup —
+  // we never see or handle the actual card details. The order is only marked PAID once
+  // PayHere's server-to-server notify_url call is verified (see /api/payments/payhere/notify);
+  // the onCompleted callback below is just for redirecting the customer, not for confirming payment.
+  async function payWithPayhere() {
+    setLoading(true); setError("");
+    try {
+      const orderRes = await fetch("/api/orders", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, paymentStatus: "PENDING" }),
+      });
+      const orderData = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok) throw new Error(orderData.error || "Failed to create order");
+
+      const hashRes = await fetch("/api/payments/payhere/hash", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: orderData.id }),
+      });
+      const pay = await hashRes.json().catch(() => ({}));
+      if (!hashRes.ok) throw new Error(pay.error || "Could not start payment");
+
+      await loadPayhereScript();
+      const payhere = (window as unknown as PayhereWindow).payhere;
+
+      payhere.onCompleted = () => {
+        toast.success("Payment successful!");
+        router.push(`/customer/orders/success?orderNumber=${orderData.orderNumber}`);
+      };
+      payhere.onDismissed = () => {
+        setLoading(false);
+        toast("Payment was not completed — your order is saved as pending. You can retry from My Orders.");
+      };
+      payhere.onError = (message: string) => {
+        setLoading(false);
+        setError(`Payment error: ${message}`);
+      };
+
+      payhere.startPayment({
+        sandbox: true,
+        merchant_id: pay.merchantId,
+        return_url: pay.returnUrl,
+        cancel_url: pay.cancelUrl,
+        notify_url: pay.notifyUrl,
+        order_id: pay.orderId,
+        items: pay.items,
+        amount: pay.amount,
+        currency: pay.currency,
+        hash: pay.hash,
+        first_name: pay.firstName,
+        last_name: pay.lastName,
+        email: pay.email,
+        phone: pay.phone,
+        address: pay.address,
+        city: pay.city,
+        country: pay.country,
+      });
+    } catch (err) {
+      setLoading(false);
+      setError(err instanceof Error ? err.message : "Failed to start payment");
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return; // guard against a rapid double-submit creating two orders
     setError("");
     if (!validate()) return;
     if (form.paymentMethod === "ONLINE") {
-      setShowPayment(true);
+      if (payhereEnabled) {
+        await payWithPayhere();
+      } else {
+        setShowPayment(true);
+      }
     } else {
       await placeOrder();
     }
@@ -148,6 +251,25 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none" />
         </div>
         <div>
+          <label className="block text-sm font-medium mb-2 text-gray-700">Delivery Location</label>
+          <p className="text-xs text-gray-500 mb-2">
+            We&apos;ll try to detect your location automatically — just confirm the pin below.
+            You can also type your address instead.
+          </p>
+          <MapPicker
+            onChange={(lat, lng) => setForm(prev => ({ ...prev, latitude: lat, longitude: lng }))}
+            externalPosition={geocodedPosition}
+            onAddressFound={(addressLine, city) =>
+              setForm(prev => ({
+                ...prev,
+                addressLine: prev.addressLine.trim() ? prev.addressLine : addressLine,
+                city: prev.city.trim() ? prev.city : city,
+              }))
+            }
+          />
+        </div>
+
+        <div>
           <label className="block text-sm font-medium mb-1 text-gray-700">Address</label>
           <input required value={form.addressLine}
             onChange={e => { setForm({...form, addressLine: e.target.value, latitude: 0, longitude: 0}); setGeocodeStatus("idle"); setGeocodedPosition(null); }}
@@ -177,16 +299,8 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
           <p className="text-xs text-emerald-600 font-medium">Location found — pin placed on map. You can drag it to adjust.</p>
         )}
         {geocodeStatus === "notfound" && (
-          <p className="text-xs text-amber-600">Address not found automatically — please pin your location on the map below.</p>
+          <p className="text-xs text-amber-600">Address not found automatically — please pin your location on the map above.</p>
         )}
-
-        <div>
-          <label className="block text-sm font-medium mb-2 text-gray-700">Delivery Location</label>
-          <MapPicker
-            onChange={(lat, lng) => setForm(prev => ({ ...prev, latitude: lat, longitude: lng }))}
-            externalPosition={geocodedPosition}
-          />
-        </div>
 
         <div className="pt-2">
           <label className="block text-sm font-medium mb-2 text-gray-700">Payment Method</label>
@@ -203,8 +317,10 @@ export default function CheckoutForm({ defaultName, subtotal, items, shopName }:
               <input type="radio" name="payment" value="ONLINE" checked={form.paymentMethod === "ONLINE"}
                 onChange={e => setForm({...form, paymentMethod: e.target.value})} className="w-5 h-5" />
               <div className="flex-1">
-                <p className="font-medium text-gray-900">Card Payment</p>
-                <p className="text-sm text-gray-600">Visa, Mastercard, American Express</p>
+                <p className="font-medium text-gray-900">Card Payment{payhereEnabled ? " (PayHere)" : ""}</p>
+                <p className="text-sm text-gray-600">
+                  {payhereEnabled ? "Secure checkout via PayHere · sandbox test mode" : "Visa, Mastercard, American Express"}
+                </p>
               </div>
               <div className="flex gap-1">
                 <span className="bg-blue-600 text-white text-xs font-bold px-2 py-1 rounded">VISA</span>

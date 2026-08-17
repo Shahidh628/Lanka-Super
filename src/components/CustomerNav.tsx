@@ -25,7 +25,7 @@ export default function CustomerNav({ userName, categories }: { userName: string
 
   return (
     <>
-      <nav className="bg-emerald-700 text-white sticky top-0 z-30">
+      <nav className="bg-gradient-to-r from-emerald-700 to-emerald-800 text-white sticky top-0 z-30 shadow-md">
         <div className="px-4 md:px-8 lg:px-12 py-3 flex items-center gap-4">
           <Link href="/customer" className="shrink-0">
             <Logo variant="compact" size={40} onDark />

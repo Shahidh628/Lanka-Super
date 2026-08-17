@@ -26,10 +26,22 @@ export async function POST(_req: Request, { params }: { params: Params }) {
   const order = await prisma.order.findUnique({ where: { id } });
   if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
 
+  let justAssigned = false;
   if (session.user.role === "DELIVERY_PARTNER") {
     const partner = await prisma.deliveryPartner.findUnique({ where: { userId: session.user.id } });
-    if (!partner || order.deliveryPartnerId !== partner.id) {
-      return NextResponse.json({ error: "This order is not assigned to you" }, { status: 403 });
+    if (!partner) {
+      return NextResponse.json({ error: "Delivery partner profile not found" }, { status: 403 });
+    }
+    if (order.deliveryPartnerId && order.deliveryPartnerId !== partner.id) {
+      return NextResponse.json({ error: "This order is already assigned to another delivery partner" }, { status: 403 });
+    }
+    if (!order.deliveryPartnerId) {
+      // Whoever scans the parcel's QR first claims it for delivery — no admin
+      // pre-assignment required. Keep the in-memory copy in sync so the rest
+      // of this handler (status-flow checks below) sees the new assignment.
+      await prisma.order.update({ where: { id }, data: { deliveryPartnerId: partner.id } });
+      order.deliveryPartnerId = partner.id;
+      justAssigned = true;
     }
   }
 
@@ -65,8 +77,11 @@ export async function POST(_req: Request, { params }: { params: Params }) {
   const updated = await prisma.order.update({ where: { id }, data });
 
   return NextResponse.json({
-    message: `Order advanced to ${nextStatus.replace(/_/g, " ")}`,
+    message: justAssigned
+      ? `Assigned to you and advanced to ${nextStatus.replace(/_/g, " ")}`
+      : `Order advanced to ${nextStatus.replace(/_/g, " ")}`,
     status: updated.status,
     orderNumber: order.orderNumber,
+    assigned: justAssigned,
   });
 }

@@ -26,17 +26,28 @@ export default async function ScanOrderPage({ params }: { params: Params }) {
   });
   if (!order) notFound();
 
+  let unassigned = false;
   if (session.user.role === "DELIVERY_PARTNER") {
     const partner = await prisma.deliveryPartner.findUnique({ where: { userId: session.user.id } });
-    if (!partner || order.deliveryPartnerId !== partner.id) {
+    if (!partner) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
           <div className="bg-white p-8 rounded-2xl shadow-sm border text-center max-w-sm">
-            <p className="text-red-600 font-medium">This order is not assigned to you.</p>
+            <p className="text-red-600 font-medium">Delivery partner profile not found.</p>
           </div>
         </div>
       );
     }
+    if (order.deliveryPartnerId && order.deliveryPartnerId !== partner.id) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
+          <div className="bg-white p-8 rounded-2xl shadow-sm border text-center max-w-sm">
+            <p className="text-red-600 font-medium">This order is already assigned to another delivery partner.</p>
+          </div>
+        </div>
+      );
+    }
+    unassigned = !order.deliveryPartnerId;
   }
 
   return (
@@ -48,6 +59,11 @@ export default async function ScanOrderPage({ params }: { params: Params }) {
           Current status: <span className="font-semibold">{order.status.replace(/_/g, " ")}</span>
         </p>
         <p className="text-xs text-gray-500">{order.address.city}</p>
+        {unassigned && (
+          <p className="text-xs bg-blue-50 text-blue-700 border border-blue-200 rounded-lg px-3 py-2">
+            This parcel isn&apos;t assigned to a rider yet — confirming below will assign it to you.
+          </p>
+        )}
         <ScanConfirmClient orderId={order.id} currentStatus={order.status} />
       </div>
     </div>

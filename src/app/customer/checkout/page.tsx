@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getShopConfig } from "@/services/delivery";
 import CheckoutForm from "@/components/CheckoutForm";
 import { lineTotal, formatQuantity } from "@/utils/unit";
+import { payhereConfigured } from "@/services/payhere";
 
 export default async function CheckoutPage() {
   const session = await auth();
@@ -26,6 +27,7 @@ export default async function CheckoutPage() {
       <CheckoutForm
         defaultName={session.user.name ?? ""}
         subtotal={subtotal}
+        payhereEnabled={payhereConfigured}
         items={items.map(i => ({
           id: i.id,
           name: i.product.sellByWeight
