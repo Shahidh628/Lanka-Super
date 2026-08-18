@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/services/prisma";
 import { generatePayhereHash, getPayhereMerchantId, payhereConfigured } from "@/services/payhere";
+import { getBaseUrl } from "@/utils/baseUrl";
 
 // Generates the payment fields (including the signed hash) that the client needs to
 // launch PayHere's hosted checkout popup. The merchant secret never leaves the server —
@@ -38,10 +39,11 @@ export async function POST(req: Request) {
   const firstName = nameParts[0] || order.address.fullName;
   const lastName = nameParts.slice(1).join(" ") || ".";
 
-  // NEXTAUTH_URL is the source of truth for the public base URL — during local dev with
-  // ngrok, set it to the ngrok HTTPS URL so PayHere's server-to-server notify_url call can
-  // actually reach this app (it will never call localhost).
-  const baseUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
+  // NEXTAUTH_URL (if set) is the source of truth for the public base URL — during local dev
+  // with ngrok, set it to the ngrok HTTPS URL so PayHere's server-to-server notify_url call
+  // can actually reach this app (it will never call localhost). On Vercel this automatically
+  // falls back to the deployment's own URL even if NEXTAUTH_URL isn't set there.
+  const baseUrl = getBaseUrl();
 
   return NextResponse.json({
     merchantId: getPayhereMerchantId(),

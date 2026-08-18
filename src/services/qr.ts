@@ -1,8 +1,8 @@
 import QRCode from "qrcode";
+import { getBaseUrl } from "@/utils/baseUrl";
 
 export function buildScanUrl(orderId: string): string {
-  const baseUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
-  return `${baseUrl}/scan/${orderId}`;
+  return `${getBaseUrl()}/scan/${orderId}`;
 }
 
 export async function generateOrderQrDataUrl(orderId: string): Promise<string> {

@@ -53,6 +53,7 @@ export default function MapPicker({
   const [position, setPosition] = useState<[number, number] | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [icon, setIcon] = useState<Icon | null>(null);
+  const [locationUnavailable, setLocationUnavailable] = useState(false);
   const onChangeRef = useRef(onChange);
   const onAddressFoundRef = useRef(onAddressFound);
 
@@ -84,7 +85,12 @@ export default function MapPicker({
       });
       setIcon(i);
     });
-    if (navigator.geolocation) {
+    // Browsers only allow the Geolocation API on a "secure context" — HTTPS, or localhost.
+    // Testing over a LAN IP on a phone (e.g. http://192.168.x.x:3000) is neither, so GPS is
+    // silently blocked there; surface that instead of just failing with no explanation.
+    if (typeof window !== "undefined" && window.isSecureContext === false) {
+      setLocationUnavailable(true);
+    } else if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const p: [number, number] = [pos.coords.latitude, pos.coords.longitude];
@@ -95,8 +101,10 @@ export default function MapPicker({
           // never actually pinned or confirmed anything.
           setPosition(prev => prev ?? p);
         },
-        () => {}
+        () => setLocationUnavailable(true)
       );
+    } else {
+      setLocationUnavailable(true);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -150,6 +158,8 @@ export default function MapPicker({
           ? `Location confirmed · You can still click the map to adjust`
           : position
           ? `This is your device's approximate location — confirm it above, or click the map to set the exact spot`
+          : locationUnavailable
+          ? `Couldn't detect your location automatically (this needs a secure https:// connection, or permission may be blocked) — tap the map above to pin it manually`
           : `Start typing your address above or click the map to pin your location`}
         {" · "}Delivery available within 30 km of our shop
       </p>

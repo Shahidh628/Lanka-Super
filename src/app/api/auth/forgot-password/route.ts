@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import crypto from "crypto";
 import { prisma } from "@/services/prisma";
 import { sendMail, isMailConfigured } from "@/services/mailer";
+import { getBaseUrl } from "@/utils/baseUrl";
 
 const TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour
 
@@ -36,8 +37,7 @@ export async function POST(req: Request) {
     data: { resetToken: hashedToken, resetTokenExpiry: expiry },
   });
 
-  const baseUrl = process.env.NEXTAUTH_URL || "http://localhost:3000";
-  const resetUrl = `${baseUrl}/reset-password?token=${rawToken}`;
+  const resetUrl = `${getBaseUrl()}/reset-password?token=${rawToken}`;
 
   try {
     await sendMail(
