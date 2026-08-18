@@ -4,9 +4,11 @@ import { prisma } from "@/services/prisma";
 import ScanConfirmClient from "@/components/ScanConfirmClient";
 
 type Params = Promise<{ id: string }>;
+type SearchParams = Promise<{ st?: string }>;
 
-export default async function ScanOrderPage({ params }: { params: Params }) {
+export default async function ScanOrderPage({ params, searchParams }: { params: Params; searchParams: SearchParams }) {
   const { id } = await params;
+  const { st } = await searchParams;
   const session = await auth();
   if (!session) redirect(`/login?callbackUrl=/scan/${id}`);
 
@@ -64,7 +66,7 @@ export default async function ScanOrderPage({ params }: { params: Params }) {
             This parcel isn&apos;t assigned to a rider yet — confirming below will assign it to you.
           </p>
         )}
-        <ScanConfirmClient orderId={order.id} currentStatus={order.status} />
+        <ScanConfirmClient orderId={order.id} currentStatus={order.status} scanToken={st} />
       </div>
     </div>
   );

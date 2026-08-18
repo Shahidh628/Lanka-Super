@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/services/prisma";
+import { verifyScanToken } from "@/services/scanToken";
 
 type Params = Promise<{ id: string }>;
 
@@ -15,7 +16,7 @@ function generateOTP() {
 // The final DELIVERED step still requires the customer's OTP (existing flow) -
 // scanning alone never marks an order DELIVERED, so a lost/copied QR code
 // can't be used to fake a completed delivery.
-export async function POST(_req: Request, { params }: { params: Params }) {
+export async function POST(req: Request, { params }: { params: Params }) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   if (session.user.role !== "ADMIN" && session.user.role !== "DELIVERY_PARTNER") {
@@ -23,8 +24,23 @@ export async function POST(_req: Request, { params }: { params: Params }) {
   }
 
   const { id } = await params;
+
   const order = await prisma.order.findUnique({ where: { id } });
   if (!order) return NextResponse.json({ error: "Order not found" }, { status: 404 });
+
+  // Require proof this came from an actual, recent camera scan of this order's QR code —
+  // not just from loading or refreshing the /scan/[id] page, which would otherwise let
+  // someone advance an order through every remaining status without ever re-scanning it.
+  // The token is bound to the order's status at scan time, so it stops working the instant
+  // a confirm actually succeeds — a rapid refresh-and-click-again can't reuse it either.
+  const body = await req.json().catch(() => ({}));
+  const scanToken = typeof body?.scanToken === "string" ? body.scanToken : null;
+  if (!verifyScanToken(id, order.status, scanToken)) {
+    return NextResponse.json(
+      { error: "This confirmation has expired — please scan the QR code again." },
+      { status: 400 }
+    );
+  }
 
   let justAssigned = false;
   if (session.user.role === "DELIVERY_PARTNER") {

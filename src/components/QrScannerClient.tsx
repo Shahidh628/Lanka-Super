@@ -27,18 +27,32 @@ export default function QrScannerClient() {
           scannedRef.current = true;
           scanner?.clear().catch(() => {});
 
+          // Pull the order id out of whatever was scanned (a full /scan/{id} URL, or just
+          // a raw id) before minting a proof-of-scan token for it.
+          let orderId = decodedText;
           try {
             const url = new URL(decodedText, window.location.origin);
-            if (url.origin === window.location.origin && url.pathname.startsWith("/scan/")) {
-              router.push(url.pathname);
-              return;
+            if (url.pathname.startsWith("/scan/")) {
+              orderId = url.pathname.slice("/scan/".length);
             }
           } catch {
-            // not a URL - fall through
+            // not a URL - decodedText is already the raw id
           }
 
-          // Fallback: treat the raw scanned text as an order id.
-          router.push(`/scan/${decodedText}`);
+          // Mint a short-lived token proving this navigation came from an actual camera
+          // decode just now - required by /api/scan/[id] before it will confirm anything,
+          // so simply refreshing/revisiting the resulting page later can't be used instead
+          // of a real scan to keep advancing the order.
+          fetch(`/api/scan/${orderId}/token`, { method: "POST" })
+            .then((res) => (res.ok ? res.json() : Promise.reject()))
+            .then((data: { token: string }) => {
+              router.push(`/scan/${orderId}?st=${encodeURIComponent(data.token)}`);
+            })
+            .catch(() => {
+              // Fall back to a token-less navigation - the confirm page will explain that a
+              // fresh scan is needed if this account can't mint one (e.g. session expired).
+              router.push(`/scan/${orderId}`);
+            });
         },
         () => {
           // ignore per-frame decode errors (fires constantly while no QR is in view)

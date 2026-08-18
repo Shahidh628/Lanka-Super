@@ -5,21 +5,30 @@ import toast from "react-hot-toast";
 
 const STATUS_FLOW = ["PENDING", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 
-export default function ScanConfirmClient({ orderId, currentStatus }: { orderId: string; currentStatus: string }) {
+export default function ScanConfirmClient({ orderId, currentStatus, scanToken }: { orderId: string; currentStatus: string; scanToken?: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ message: string; status: string; needsOtp?: boolean } | null>(null);
+  // The token is only valid for one confirm — once used, treat this page as stale so a
+  // second click (or a later refresh of the same URL) can't reuse it.
+  const [tokenUsed, setTokenUsed] = useState(false);
 
   const currentIndex = STATUS_FLOW.indexOf(currentStatus);
   const nextStatus = STATUS_FLOW[currentIndex + 1];
   const isFinalState = currentStatus === "DELIVERED" || currentStatus === "CANCELLED";
   const isOutForDelivery = currentStatus === "OUT_FOR_DELIVERY";
+  const hasFreshScan = Boolean(scanToken) && !tokenUsed;
 
   async function confirm() {
     setLoading(true);
     try {
-      const res = await fetch(`/api/scan/${orderId}`, { method: "POST" });
+      const res = await fetch(`/api/scan/${orderId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scanToken }),
+      });
       const data = await res.json();
+      setTokenUsed(true);
       if (!res.ok) {
         toast.error(data.error || "Could not update order");
         setResult(data);
@@ -53,6 +62,18 @@ export default function ScanConfirmClient({ orderId, currentStatus }: { orderId:
       <div className="space-y-2">
         <p className="text-sm text-amber-700">
           This order is already out for delivery. Ask the customer for their OTP to mark it delivered.
+        </p>
+      </div>
+    );
+  }
+
+  if (!hasFreshScan) {
+    return (
+      <div className="space-y-2">
+        <p className="text-sm text-amber-700">
+          This page was opened without a fresh scan, so it can&apos;t confirm anything from here —
+          use the Scan button and point the camera at this parcel&apos;s QR label to advance it to{" "}
+          <span className="font-semibold">{nextStatus?.replace(/_/g, " ")}</span>.
         </p>
       </div>
     );
