@@ -21,7 +21,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 400 });
   }
 
-  const order = await prisma.order.findUnique({ where: { orderNumber: orderId } });
+  const order = await prisma.order.findUnique({
+    where: { orderNumber: orderId },
+    include: { items: true },
+  });
   if (!order) {
     console.error("PayHere notify: order not found", { orderId });
     return NextResponse.json({ error: "Order not found" }, { status: 404 });
@@ -39,6 +42,17 @@ export async function POST(req: Request) {
       where: { id: order.id },
       data: { paymentStatus: "PAID", cardBrand: "PayHere" },
     });
+
+    // The cart was deliberately left untouched when this order was created (see /api/orders) so
+    // a failed PayHere attempt could be retried with the same items still in the cart. Now that
+    // payment is actually confirmed, remove just the items that made it into this order - not the
+    // whole cart - in case the customer added something else to it in the meantime.
+    const orderedProductIds = order.items.map((i) => i.productId);
+    if (orderedProductIds.length > 0) {
+      await prisma.cartItem.deleteMany({
+        where: { cart: { customerId: order.customerId }, productId: { in: orderedProductIds } },
+      });
+    }
   } else if (statusCode === "2" && !amountMatches) {
     console.error("PayHere notify: amount mismatch, not marking paid", { orderId, payhereAmount, orderTotal: order.total });
   }

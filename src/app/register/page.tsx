@@ -4,6 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import Logo from "@/components/Logo";
 import AuthHeader from "@/components/AuthHeader";
+import PasswordInput from "@/components/PasswordInput";
 
 interface FieldErrors {
   name?: string;
@@ -91,9 +92,9 @@ function RegisterForm() {
               {fieldErrors.phone && <p className="text-red-500 text-xs mt-1">{fieldErrors.phone}</p>}
             </div>
             <div>
-              <input type="password" placeholder="Password (min 6 characters)" required minLength={6} value={form.password}
+              <PasswordInput placeholder="Password (min 6 characters)" required minLength={6} value={form.password}
                 onChange={(e) => { setForm({ ...form, password: e.target.value }); setFieldErrors(f => ({ ...f, password: undefined })); }}
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none ${fieldErrors.password ? "border-red-400" : "border-gray-300"}`} />
+                className={`px-4 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none ${fieldErrors.password ? "border-red-400" : "border-gray-300"}`} />
               {fieldErrors.password && <p className="text-red-500 text-xs mt-1">{fieldErrors.password}</p>}
             </div>
             {serverError && <p className="text-red-600 text-sm">{serverError}</p>}

@@ -10,6 +10,10 @@ type Params = Promise<{ id: string }>;
 
 const STATUS_STEPS = ["PENDING", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"];
 
+// The underlying order status is still "DELIVERED" everywhere (admin, rider, DB) - this is
+// purely how it's labeled to the customer, since "Received" reads more naturally from their side.
+const STEP_LABELS: Record<string, string> = { DELIVERED: "RECEIVED" };
+
 export default async function CustomerOrderPage({ params }: { params: Params }) {
   const { id } = await params;
   const session = await auth();
@@ -49,7 +53,7 @@ export default async function CustomerOrderPage({ params }: { params: Params }) 
                   i <= currentStep ? "bg-emerald-600 text-white" : "bg-gray-200 text-gray-400"
                 }`}>{i + 1}</div>
                 <p className={`text-xs mt-1 ${i <= currentStep ? "text-emerald-700 font-medium" : "text-gray-400"}`}>
-                  {s.replace(/_/g, " ")}
+                  {(STEP_LABELS[s] ?? s).replace(/_/g, " ")}
                 </p>
               </div>
             ))}

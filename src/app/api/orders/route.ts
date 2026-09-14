@@ -88,6 +88,17 @@ export async function POST(req: Request) {
     },
   });
 
-  await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+  // Only clear the cart once payment is actually settled. COD and the (simulated) card-on-file
+  // flow are both confirmed the moment the order is placed, so clear immediately. A real PayHere
+  // order is created up front as PENDING before the hosted checkout popup even opens - if that
+  // popup fails to load/errors out (e.g. a network blip), the customer would otherwise be left
+  // with an empty cart and an unpaid order, and no way to just retry the same items. Leaving the
+  // cart alone here means a failed PayHere attempt is safely retryable; the cart is instead
+  // cleared from the PayHere notify webhook once payment is confirmed (see
+  // /api/payments/payhere/notify).
+  const isPendingOnlinePayment = paymentMethod === "ONLINE" && (paymentStatus || "PENDING") !== "PAID";
+  if (!isPendingOnlinePayment) {
+    await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
+  }
   return NextResponse.json({ orderNumber: order.orderNumber, id: order.id });
 }

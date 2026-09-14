@@ -13,6 +13,9 @@ const STATUS_COLORS: Record<string, string> = {
   CANCELLED: "bg-red-100 text-red-700",
 };
 
+// Same underlying status, just worded from the customer's side - they "received" it.
+const STATUS_LABELS: Record<string, string> = { DELIVERED: "RECEIVED" };
+
 export default async function OrdersPage() {
   const session = await auth();
   if (!session) redirect("/login");
@@ -49,7 +52,7 @@ export default async function OrdersPage() {
                   <p className="text-sm text-gray-500">{new Date(o.createdAt).toLocaleString()}</p>
                 </div>
                 <span className={`px-3 py-1 rounded-full text-xs font-medium ${STATUS_COLORS[o.status] ?? "bg-gray-100"}`}>
-                  {o.status.replace(/_/g, " ")}
+                  {(STATUS_LABELS[o.status] ?? o.status).replace(/_/g, " ")}
                 </span>
               </div>
               <div className="text-sm text-gray-600 mb-3">

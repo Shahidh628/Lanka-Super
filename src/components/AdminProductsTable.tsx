@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import DeleteProductButton from "@/components/DeleteProductButton";
@@ -20,7 +21,10 @@ export type AdminProductRow = {
 };
 
 export default function AdminProductsTable({ products }: { products: AdminProductRow[] }) {
+  const router = useRouter();
   const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -30,20 +34,85 @@ export default function AdminProductsTable({ products }: { products: AdminProduc
     );
   }, [products, query]);
 
+  // Only the currently-filtered rows count for "select all" - selecting while a search is
+  // active shouldn't silently also select products the admin can't currently see.
+  const filteredIds = useMemo(() => filtered.map((p) => p.id), [filtered]);
+  const allFilteredSelected = filteredIds.length > 0 && filteredIds.every((id) => selected.has(id));
+  const someFilteredSelected = filteredIds.some((id) => selected.has(id));
+
+  function toggleOne(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllFiltered() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        for (const id of filteredIds) next.delete(id);
+      } else {
+        for (const id of filteredIds) next.add(id);
+      }
+      return next;
+    });
+  }
+
+  async function handleBulkDelete() {
+    const count = selected.size;
+    if (count === 0) return;
+    if (!confirm(`Delete ${count} selected product${count === 1 ? "" : "s"}? This cannot be undone. Products with existing orders will be hidden instead of deleted.`)) return;
+
+    setBulkDeleting(true);
+    try {
+      const res = await fetch("/api/admin/products/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: Array.from(selected) }),
+      });
+      if (!res.ok) {
+        alert("Failed to delete selected products.");
+        return;
+      }
+      const data = await res.json();
+      setSelected(new Set());
+      router.refresh();
+      if (data.hidden > 0) {
+        alert(`${data.deleted} product${data.deleted === 1 ? "" : "s"} deleted. ${data.hidden} had existing orders and ${data.hidden === 1 ? "was" : "were"} hidden instead.`);
+      }
+    } finally {
+      setBulkDeleting(false);
+    }
+  }
+
   return (
     <div className="space-y-4">
-      <div className="relative">
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search products by name or category..."
-          className="w-full sm:w-96 px-4 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none"
-        />
-        {query && (
-          <p className="text-xs text-gray-500 mt-1">
-            {filtered.length} of {products.length} products
-          </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative">
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search products by name or category..."
+            className="w-full sm:w-96 px-4 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+          />
+          {query && (
+            <p className="text-xs text-gray-500 mt-1">
+              {filtered.length} of {products.length} products
+            </p>
+          )}
+        </div>
+        {selected.size > 0 && (
+          <button
+            onClick={handleBulkDelete}
+            disabled={bulkDeleting}
+            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium text-sm disabled:opacity-50"
+          >
+            {bulkDeleting ? "Deleting..." : `Delete Selected (${selected.size})`}
+          </button>
         )}
       </div>
 
@@ -51,6 +120,18 @@ export default function AdminProductsTable({ products }: { products: AdminProduc
         <table className="w-full">
           <thead className="bg-gray-50 border-b">
             <tr className="text-left text-sm text-gray-700">
+              <th className="px-4 py-3 w-10">
+                <input
+                  type="checkbox"
+                  checked={allFilteredSelected}
+                  ref={(el) => {
+                    if (el) el.indeterminate = someFilteredSelected && !allFilteredSelected;
+                  }}
+                  onChange={toggleAllFiltered}
+                  aria-label="Select all products"
+                  className="w-4 h-4"
+                />
+              </th>
               <th className="px-4 py-3">Image</th>
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Category</th>
@@ -62,7 +143,16 @@ export default function AdminProductsTable({ products }: { products: AdminProduc
           </thead>
           <tbody>
             {filtered.map((p) => (
-              <tr key={p.id} className="border-b text-sm text-gray-900">
+              <tr key={p.id} className={`border-b text-sm text-gray-900 ${selected.has(p.id) ? "bg-emerald-50" : ""}`}>
+                <td className="px-4 py-3">
+                  <input
+                    type="checkbox"
+                    checked={selected.has(p.id)}
+                    onChange={() => toggleOne(p.id)}
+                    aria-label={`Select ${p.name}`}
+                    className="w-4 h-4"
+                  />
+                </td>
                 <td className="px-4 py-3">
                   <div className="w-12 h-12 relative bg-gray-100 rounded overflow-hidden">
                     {p.imageUrl && <Image src={p.imageUrl} alt={p.name} fill className="object-cover" sizes="48px" />}
@@ -105,7 +195,7 @@ export default function AdminProductsTable({ products }: { products: AdminProduc
             ))}
             {filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-gray-500">
+                <td colSpan={8} className="px-4 py-8 text-center text-gray-500">
                   No products match &quot;{query}&quot;.
                 </td>
               </tr>
