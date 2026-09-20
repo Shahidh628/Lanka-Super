@@ -12,6 +12,11 @@ const INGREDIENT_CATEGORIES = new Set([
   "meat, fish & seafood", "bakery", "frozen foods", "noodles, pasta & canned food",
 ]);
 
+// The "core" of most dishes — its protein and its starch/grain base — e.g. the chicken and the
+// rice in "chicken biriyani". These are protected from budget-trimming until everything else
+// (spices, vegetables, dairy, condiments) has already been cut. See the trimming loop below.
+const CORE_CATEGORIES = new Set(["meat, fish & seafood", "grains & rice"]);
+
 function wordBoundaryIncludes(haystack: string, needle: string): boolean {
   if (!needle) return false;
   const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -176,10 +181,23 @@ Return ONLY a JSON array of objects, nothing else, in this exact shape. Example 
   }
 
   let groceryTotal = suggestions.reduce((s, x) => s + x.lineTotal, 0);
+  let coreIngredientsCut = false;
 
+  // When the recipe doesn't fit the budget, trim the priciest item — but protect the dish's
+  // "core" (its protein and its starch/grain base) until every other ingredient (spices,
+  // condiments, vegetables, dairy, etc.) has already been cut. Without this, "chicken biriyani"
+  // would lose its chicken and rice first, simply because they're the most expensive line items,
+  // while cheap garnish spices survive — leaving something that isn't the requested dish at all.
   while (groceryTotal > groceryBudget && suggestions.length > 0) {
-    suggestions.sort((a, b) => b.lineTotal - a.lineTotal);
-    const removed = suggestions.shift();
+    const trimmable = suggestions.filter(s => !CORE_CATEGORIES.has(s.categoryName.toLowerCase()));
+    const pool = trimmable.length > 0 ? trimmable : suggestions;
+    if (trimmable.length === 0) coreIngredientsCut = true;
+
+    let priciest = pool[0];
+    for (const s of pool) if (s.lineTotal > priciest.lineTotal) priciest = s;
+
+    const idx = suggestions.findIndex(s => s.productId === priciest.productId);
+    const [removed] = suggestions.splice(idx, 1);
     if (removed) notFound.push(`${removed.productName} (over budget)`);
     groceryTotal = suggestions.reduce((s, x) => s + x.lineTotal, 0);
   }
@@ -196,9 +214,11 @@ Return ONLY a JSON array of objects, nothing else, in this exact shape. Example 
     notFound,
     message: usedFallback
       ? "AI service is temporarily unavailable - showing basic staple ingredients instead"
-      : suggestions.length > 0
-        ? `Suggested ingredients for ${meal}`
-        : "Could not find matching products for this meal",
+      : coreIngredientsCut
+        ? `This budget isn't enough to fit even the core ingredients (protein/grain) for ${meal} — try increasing the budget or cooking for fewer people`
+        : suggestions.length > 0
+          ? `Suggested ingredients for ${meal}`
+          : "Could not find matching products for this meal",
     usedFallback,
   };
 }
