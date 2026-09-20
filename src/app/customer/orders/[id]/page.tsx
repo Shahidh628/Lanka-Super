@@ -64,7 +64,7 @@ export default async function CustomerOrderPage({ params }: { params: Params }) 
       {showMap && (
         <div className="bg-white p-6 rounded-2xl shadow-sm border mb-6">
           <h3 className="font-bold mb-3">Live Tracking</h3>
-          <TrackingMap orderId={order.id} customerLat={order.address.latitude!} customerLng={order.address.longitude!} />
+          <TrackingMap orderId={order.id} customerLat={order.address.latitude!} customerLng={order.address.longitude!} vehicleType={order.deliveryPartner?.vehicleType} />
           <p className="text-xs text-gray-500 mt-2">Map updates every 5 seconds</p>
         </div>
       )}

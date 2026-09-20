@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-export default function DeliveryOrderActions({ orderId, currentStatus, otp }: { orderId: string; currentStatus: string; otp: string | null }) {
+export default function DeliveryOrderActions({ orderId, currentStatus }: { orderId: string; currentStatus: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [enteredOtp, setEnteredOtp] = useState("");
@@ -98,9 +98,6 @@ export default function DeliveryOrderActions({ orderId, currentStatus, otp }: { 
               className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white py-3 rounded-lg font-medium">
               {loading ? "Verifying..." : "Confirm Delivery"}
             </button>
-            {otp && process.env.NODE_ENV !== "production" && (
-              <p className="text-xs text-gray-400 text-center">(Dev: customer OTP is {otp})</p>
-            )}
           </div>
         )}
 

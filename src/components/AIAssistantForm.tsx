@@ -72,8 +72,12 @@ export default function AIAssistantForm() {
         if (data.length > 0) {
           const lat = parseFloat(data[0].lat);
           const lng = parseFloat(data[0].lon);
+          // Only move the pin here - MapPicker's externalPosition effect is what actually
+          // commits latitude/longitude to the form, since it's the one place that checks the
+          // point is within the real 30km delivery circle before accepting it. Writing the
+          // coordinate directly here would let a geocoded address outside that circle silently
+          // slip through even though the map shows an "outside delivery area" warning.
           setGeocodedPosition([lat, lng]);
-          updateForm({ latitude: lat, longitude: lng });
           setGeocodeStatus("found");
         } else {
           setGeocodeStatus("notfound");

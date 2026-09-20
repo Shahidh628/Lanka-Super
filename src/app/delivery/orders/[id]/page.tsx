@@ -48,7 +48,7 @@ export default async function DeliveryOrderPage({ params }: { params: Params }) 
               Open directions
             </a>
           </div>
-          <TrackingMap orderId={order.id} customerLat={order.address.latitude!} customerLng={order.address.longitude!} />
+          <TrackingMap orderId={order.id} customerLat={order.address.latitude!} customerLng={order.address.longitude!} vehicleType={partner.vehicleType} />
           <div className="mt-3">
             <LiveLocationUpdater orderId={order.id} active={isActive} />
           </div>
@@ -85,7 +85,7 @@ export default async function DeliveryOrderPage({ params }: { params: Params }) 
         </div>
 
         <div className="space-y-4">
-          <DeliveryOrderActions orderId={order.id} currentStatus={order.status} otp={order.otp} />
+          <DeliveryOrderActions orderId={order.id} currentStatus={order.status} />
           {order.status !== "DELIVERED" && order.status !== "CANCELLED" && (
             <Link
               href="/delivery/scan"
