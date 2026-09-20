@@ -113,31 +113,41 @@ Rules:
 Return ONLY a JSON array of objects, nothing else, in this exact shape. Example for "chicken biriyani for 4 people":
 [{"name":"basmati rice","amount":600,"unit":"g"},{"name":"chicken","amount":800,"unit":"g"},{"name":"onion","amount":300,"unit":"g"},{"name":"tomato","amount":200,"unit":"g"},{"name":"yogurt","amount":150,"unit":"g"},{"name":"garlic","amount":20,"unit":"g"},{"name":"ginger","amount":20,"unit":"g"},{"name":"chili powder","amount":15,"unit":"g"},{"name":"turmeric","amount":5,"unit":"g"},{"name":"cinnamon","amount":5,"unit":"g"},{"name":"cardamom","amount":5,"unit":"g"},{"name":"salt","amount":15,"unit":"g"},{"name":"oil","amount":60,"unit":"ml"}]`;
 
-  let rawIngredients: RawIngredient[] = [];
-  let usedFallback = false;
-  try {
+  async function tryGenerate(): Promise<RawIngredient[]> {
     const result = await model.generateContent(prompt);
     const text = result.response.text().trim();
     const match = text.match(/\[[\s\S]*\]/);
-    if (match) {
-      const parsed = JSON.parse(match[0]);
-      if (Array.isArray(parsed)) {
-        rawIngredients = parsed
-          .filter((x): x is { name: unknown; amount: unknown; unit: unknown } => !!x && typeof x.name === "string")
-          .map((x) => ({
-            name: x.name as string,
-            amount: Number(x.amount) > 0 ? Number(x.amount) : 100,
-            unit: x.unit === "ml" || x.unit === "pcs" ? x.unit : "g",
-          }));
-      }
-    }
-    if (rawIngredients.length === 0) {
-      throw new Error("Gemini returned no parsable ingredient list");
-    }
+    if (!match) throw new Error("Gemini returned no parsable ingredient list");
+    const parsed = JSON.parse(match[0]);
+    if (!Array.isArray(parsed)) throw new Error("Gemini response was not a JSON array");
+    const list = parsed
+      .filter((x): x is { name: unknown; amount: unknown; unit: unknown } => !!x && typeof x.name === "string")
+      .map((x) => ({
+        name: x.name as string,
+        amount: Number(x.amount) > 0 ? Number(x.amount) : 100,
+        unit: x.unit === "ml" || x.unit === "pcs" ? x.unit : "g",
+      }));
+    if (list.length === 0) throw new Error("Gemini returned an empty ingredient list");
+    return list;
+  }
+
+  let rawIngredients: RawIngredient[] = [];
+  let usedFallback = false;
+  // Gemini occasionally errors on a transient blip rather than a real failure (a 503 was observed
+  // during testing) - retrying once before giving up avoids falling back to generic staples for
+  // what's often just a one-off hiccup, on both Vercel and localhost.
+  try {
+    rawIngredients = await tryGenerate();
   } catch (err) {
-    console.error("Gemini error:", err);
-    rawIngredients = FALLBACK_INGREDIENTS;
-    usedFallback = true;
+    console.error("Gemini error (attempt 1 of 2):", err);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      rawIngredients = await tryGenerate();
+    } catch (err2) {
+      console.error("Gemini error (attempt 2 of 2):", err2);
+      rawIngredients = FALLBACK_INGREDIENTS;
+      usedFallback = true;
+    }
   }
   const ingredients = rawIngredients.map((i) => i.name);
 
