@@ -23,6 +23,26 @@ function wordBoundaryIncludes(haystack: string, needle: string): boolean {
   return new RegExp(`\\b${escaped}\\b`, "i").test(haystack);
 }
 
+// Tolerates simple English plurals without a full stemming library — e.g. Gemini asks for
+// "clove" but the product is named exactly "Cloves". wordBoundaryIncludes alone rejects this
+// because "clove" isn't followed by a word boundary inside "cloves" (the "s" is a word char), so
+// a product whose entire name is just the plain plural of the ingredient never matches.
+function singularize(word: string): string {
+  const w = word.toLowerCase();
+  if (w.endsWith("ies") && w.length > 4) return w.slice(0, -3) + "y";
+  if (/(?:s|x|z|ch|sh)es$/.test(w) && w.length > 3) return w.slice(0, -2);
+  if (w.endsWith("s") && !w.endsWith("ss") && w.length > 3) return w.slice(0, -1);
+  return w;
+}
+
+// A handful of fresh herbs/produce may be filed under a non-food category in the catalog (e.g.
+// "Mint leaf" under "Beverages", presumably for iced-tea/mojito use) rather than "Vegetables" or
+// "Spices & Condiments". Opening an entire non-food category to ingredient matching would risk
+// real drinks (a soda, a ginger beer) getting suggested just because their name contains an
+// ingredient word — so instead we allow individual products whose name marks them as a raw
+// leaf/herb through, regardless of category.
+const RAW_HERB_NAME_HINTS = ["leaf", "leaves"];
+
 // Which measurement family a product's base unit belongs to — used to tell whether an AI-given
 // gram/ml amount actually applies to a given product (a "kg" product wants grams, an "L" product
 // wants ml; mismatches fall back to a sane default rather than misapplying the number).
@@ -127,8 +147,12 @@ Return ONLY a JSON array of objects, nothing else, in this exact shape. Example 
   });
 
   // Only match against genuine cooking-ingredient categories — this is what keeps things like
-  // "Ginger Beer" or household/personal-care items from being suggested for a recipe.
-  const cookingProducts = allProducts.filter(p => INGREDIENT_CATEGORIES.has(p.category.name.toLowerCase()));
+  // "Ginger Beer" or household/personal-care items from being suggested for a recipe. Raw
+  // herbs/leaves are let through regardless of category (see RAW_HERB_NAME_HINTS above).
+  const cookingProducts = allProducts.filter(p =>
+    INGREDIENT_CATEGORIES.has(p.category.name.toLowerCase()) ||
+    RAW_HERB_NAME_HINTS.some(hint => p.name.toLowerCase().includes(hint))
+  );
 
   const now = new Date();
   const suggestions: MealSuggestion[] = [];
@@ -142,7 +166,10 @@ Return ONLY a JSON array of objects, nothing else, in this exact shape. Example 
       if (matched.has(p.id)) return false;
       const name = p.name.toLowerCase();
       const firstWord = name.split(" ")[0];
-      return wordBoundaryIncludes(name, ing) || wordBoundaryIncludes(ing, firstWord);
+      if (wordBoundaryIncludes(name, ing) || wordBoundaryIncludes(ing, firstWord)) return true;
+      // Fallback for products whose whole name is just the plain plural of the ingredient
+      // (e.g. "Cloves" for "clove") — word-boundary matching alone rejects those.
+      return singularize(firstWord) === singularize(ing);
     });
 
     if (match) {

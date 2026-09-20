@@ -62,18 +62,18 @@ export default async function HomePage() {
       </section>
 
       <section className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-        <div className="bg-gradient-to-br from-emerald-600 to-green-500 text-white p-5 rounded-xl">
+        <div className="bg-yellow-400 text-emerald-900 p-5 rounded-xl">
           <h3 className="font-bold text-lg">Free Delivery</h3>
           <p className="text-sm opacity-90">On orders above {formatRs(shop.freeDeliveryAbove)}</p>
         </div>
         <Link
           href="/login?next=/customer/ai-assistant"
-          className="bg-gradient-to-br from-purple-600 to-pink-500 text-white p-5 rounded-xl hover:opacity-90 transition"
+          className="bg-yellow-400 text-emerald-900 p-5 rounded-xl hover:bg-yellow-500 transition"
         >
           <h3 className="font-bold text-lg">AI Budget Assistant</h3>
           <p className="text-sm opacity-90">Smart suggestions (sign in to use)</p>
         </Link>
-        <Link href="/sale" className="bg-gradient-to-br from-orange-500 to-red-500 text-white p-5 rounded-xl hover:opacity-90 transition">
+        <Link href="/sale" className="bg-yellow-400 text-emerald-900 p-5 rounded-xl hover:bg-yellow-500 transition">
           <h3 className="font-bold text-lg">On Sale</h3>
           <p className="text-sm opacity-90">Limited time offers - shop now</p>
         </Link>
