@@ -26,8 +26,12 @@ export function fuzzyScore(query: string, target: string): number {
   if (t === q) return 1;
   if (t.includes(q)) return 0.95;
 
-  // Check each word in the product name
-  const words = t.split(/\s+/);
+  // Check each word in the product name. Filter out empty tokens - a product name with a
+  // trailing/double space (e.g. "Red Rice ", "Chicken Drumsticks ") otherwise produces an empty
+  // string in this list, and since every string "starts with" "", that empty word makes
+  // word.startsWith(q) || q.startsWith(word) true for literally any search query - which is why
+  // those specific products used to show up for completely unrelated searches.
+  const words = t.split(/\s+/).filter(Boolean);
   let best = 0;
   for (const word of words) {
     if (word.startsWith(q) || q.startsWith(word)) {

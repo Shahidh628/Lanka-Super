@@ -43,6 +43,29 @@ function singularize(word: string): string {
 // leaf/herb through, regardless of category.
 const RAW_HERB_NAME_HINTS = ["leaf", "leaves"];
 
+// The catalog's "Beverages" category has turned out to also contain several miscategorized dry
+// spices (e.g. "cumin powder", "Whole black peppercorns" alongside "mint leaf" above) — these
+// keep getting missed or wrongly substituted with a pricier look-alike (e.g. "cumin powder"
+// getting skipped in favor of the unrelated "Cumin Seeds" product) simply because they're filed
+// under the wrong category. Rather than opening every non-food category (which would let real
+// drinks through), only Beverages products whose name marks them as a spice get let in this way.
+const MISCATEGORIZED_SPICE_HINTS = ["leaf", "leaves", "powder", "peppercorn", "peppercorns", "seed", "seeds"];
+
+// Common alternate English spellings for the same dish/ingredient that Gemini and our catalog
+// don't always agree on (e.g. Gemini says "biriyani masala", the catalog has "Biryani masala") —
+// normalized before matching so a spelling difference alone doesn't cause a false "not found".
+const SPELLING_VARIANTS: Record<string, string> = {
+  biriyani: "biryani",
+};
+
+function normalizeSpelling(text: string): string {
+  let out = text;
+  for (const [from, to] of Object.entries(SPELLING_VARIANTS)) {
+    out = out.replace(new RegExp(from, "gi"), to);
+  }
+  return out;
+}
+
 // Which measurement family a product's base unit belongs to — used to tell whether an AI-given
 // gram/ml amount actually applies to a given product (a "kg" product wants grams, an "L" product
 // wants ml; mismatches fall back to a sane default rather than misapplying the number).
@@ -159,10 +182,14 @@ Return ONLY a JSON array of objects, nothing else, in this exact shape. Example 
   // Only match against genuine cooking-ingredient categories — this is what keeps things like
   // "Ginger Beer" or household/personal-care items from being suggested for a recipe. Raw
   // herbs/leaves are let through regardless of category (see RAW_HERB_NAME_HINTS above).
-  const cookingProducts = allProducts.filter(p =>
-    INGREDIENT_CATEGORIES.has(p.category.name.toLowerCase()) ||
-    RAW_HERB_NAME_HINTS.some(hint => p.name.toLowerCase().includes(hint))
-  );
+  const cookingProducts = allProducts.filter(p => {
+    const name = p.name.toLowerCase();
+    const category = p.category.name.toLowerCase();
+    if (INGREDIENT_CATEGORIES.has(category)) return true;
+    if (RAW_HERB_NAME_HINTS.some(hint => name.includes(hint))) return true;
+    if (category === "beverages" && MISCATEGORIZED_SPICE_HINTS.some(hint => name.includes(hint))) return true;
+    return false;
+  });
 
   const now = new Date();
   const suggestions: MealSuggestion[] = [];
@@ -170,13 +197,33 @@ Return ONLY a JSON array of objects, nothing else, in this exact shape. Example 
   const notFound: string[] = [];
 
   for (const raw of rawIngredients) {
-    const ing = raw.name.toLowerCase().trim();
+    const ing = normalizeSpelling(raw.name.toLowerCase().trim());
 
-    const match = cookingProducts.find(p => {
+    // Two passes: first look for a product whose full name actually contains the ingredient
+    // phrase (the strongest, most specific signal) before falling back to the looser
+    // first-word/plural match. Without this split, a precise match like "cumin powder" could
+    // lose out to an unrelated product like "Cumin Seeds" just because both start with "cumin"
+    // and the fallback rule doesn't distinguish "found the real thing" from "found something
+    // that merely shares a first word".
+    const exactMatch = cookingProducts.find(p => {
       if (matched.has(p.id)) return false;
-      const name = p.name.toLowerCase();
-      const firstWord = name.split(" ")[0];
-      if (wordBoundaryIncludes(name, ing) || wordBoundaryIncludes(ing, firstWord)) return true;
+      return wordBoundaryIncludes(normalizeSpelling(p.name.toLowerCase()), ing);
+    });
+
+    const match = exactMatch ?? cookingProducts.find(p => {
+      if (matched.has(p.id)) return false;
+      const name = normalizeSpelling(p.name.toLowerCase());
+      const words = name.split(" ").filter(Boolean);
+      const firstWord = words[0];
+      // For multi-word product names, require EVERY word (not just the first) to show up
+      // somewhere in the ingredient phrase before treating a shared first word as a match.
+      // Matching on the first word alone let generic descriptors wrongly stand in for each
+      // other — ingredient "red lentil" was matching product "Red Rice" purely because both
+      // start with "red", even though they're completely different foods.
+      if (words.length > 1) {
+        const allWordsPresent = words.every(w => wordBoundaryIncludes(ing, w) || wordBoundaryIncludes(ing, singularize(w)));
+        if (allWordsPresent) return true;
+      }
       // Fallback for products whose whole name is just the plain plural of the ingredient
       // (e.g. "Cloves" for "clove") — word-boundary matching alone rejects those.
       return singularize(firstWord) === singularize(ing);
